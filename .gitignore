@@ -9,3 +9,7 @@ node_modules/
 dist/
 coverage/
 .pytest_cache/
+backups/
+.env.backup
+*.dump
+*.sql
