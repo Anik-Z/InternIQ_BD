@@ -1,1 +1,128 @@
-# InternIQ_BD
+# InternIQ BD
+
+AI-powered internship intelligence and preparation platform for Bangladesh.
+
+## What is included
+- Next.js student-facing dashboard with a polished responsive UI.
+- FastAPI backend with JWT authentication, student profile, companies, internships, applications, preparation plans, mock interview sessions and subscription entitlements.
+- AI career development (Phase 9): phased career roadmaps, skill-gap analysis, approved learning-resource library, day-by-day study plans, rubric-scored skill assessments and progress tracking. Deterministic by default; an optional OpenAI-compatible provider enriches coaching text only.
+- Assessment & Interview Platform (Phase 10): recruiter-created MCQ/technical/coding assessments with hidden keys and test cases, timed student attempts with deterministic grading, restricted Python code runner with static fallback, AI mock interviews with browser voice input/output (transcript text only; no audio stored) and structured interview reports. Recruiter portals include an assessment builder and attempt review.
+- Admin internship/company management plus an RSS/Atom source registry with manual feed sync, duplicate detection, source provenance and verification queue.
+- Subscription-ready Free / Plus / Pro plans. Payment collection is intentionally deferred; plan assignment and entitlement checks already exist.
+- PostgreSQL-ready SQLAlchemy models, SQLite fallback for quick local development.
+- Seed data for Bangladeshi internship discovery demonstrations.
+
+## Run with Docker
+1. Copy `.env.example` to `.env`.
+2. Edit `.env` and set unique values for `POSTGRES_PASSWORD` and `JWT_SECRET` (at least 48 characters).
+3. Run `docker compose up --build`.
+3. Open the web app at http://localhost:3000 and API docs at http://localhost:8000/docs.
+
+Demo logins are created only in development mode (`APP_ENV=development`):
+- Student: `student@interniq.bd` / `InternIQ123!`
+- Admin: `admin@interniq.bd` / `InternIQ123!`
+
+Never use demo credentials in a deployed environment. Set `APP_ENV=production` to disable demo seeding; production startup applies Alembic migrations before serving.
+
+## Run without Docker
+API:
+```bash
+cd apps/api
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+Web:
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+Set `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1` in `apps/web/.env.local` if needed.
+
+## Notes
+- Seed content is illustrative sample data, not live verified vacancies. Each listing shows its source and verification status.
+- RSS/Atom ingestion is admin-triggered only. Register public HTTPS feeds that you are authorized to use; sync imports at most 100 entries per run, rejects private-network destinations, does not follow redirects, and leaves every imported listing pending verification. Review the source provider's terms and robots policy before registering a feed.
+- Payment providers are not connected. Subscription plans, entitlements and usage tracking are ready for later integration.
+
+## Current implementation boundaries
+- Preparation plans, career roadmaps and study plans use deterministic rule-based generation by default; an optional OpenAI-compatible provider can enrich coaching text only. RAG retrieval covers approved knowledge documents and verified listings (Phase 5).
+- Legacy Practice studio mock-interview answers are scored with a rubric — an external model when configured, otherwise a transparent local heuristic. Phase 10 AI interviews (`/api/v1/ai-interviews`) are scored with a deterministic rubric (relevance, depth, structure, clarity) with an optional LLM coaching note only; report feedback is practice feedback, not a hiring decision or guarantee. Coding questions run in a restricted Python subprocess runner when `CODE_RUNNER_ENABLED` is enabled (default disabled in production) and fall back to static review otherwise; this runner is not a container sandbox.
+- AI mock interview voice mode uses the browser Web Speech API when available and stores transcript text and reported timing only — no audio is uploaded or saved. Browsers without speech recognition fall back to typed answers. AI interviews share the legacy monthly `mock_interview` quota.
+- Admins can register and manually sync public RSS/Atom feeds from the Internship review screen. Imports are deduplicated by source URL and require verification before publication. This is not a general-purpose crawler; company-specific connectors and scheduled sync jobs remain future work.
+- Subscription entitlements and monthly usage limits are enforced. Roadmap and study-plan generation share the monthly `ai_plan` quota with preparation plans. No payment is collected and no real payment provider is connected; invoices are not implemented.
+- Learning-resource approval is an administrative review gate only; automated link-health checks, reporting workflows and delete endpoints are not implemented.
+- Backend tests (54 passed), SQLite Alembic migration upgrade/downgrade checks, frontend typecheck and production build pass in this build environment. Live PostgreSQL/Docker builds, real browser speech recognition/TTS and browser end-to-end runs still need to be verified. A package lockfile should be generated and committed before production CI.
+
+## Role-specific workspaces
+
+InternIQ BD now renders separate navigation and dashboard experiences by account role. Student accounts receive internship discovery and career-preparation tools. Admin accounts receive an administration console for student access, listing moderation and lifecycle, company creation, RSS source management, and manual subscription assignment. See [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md).
+
+Student-facing internship discovery only returns verified open listings plus clearly marked sample seed data. Pending, rejected, closed and archived listings are hidden from students.
+
+## Phase 2 security hardening
+
+- JWT signature/header/expiry/issued-at checks and bounded access-token lifetime.
+- Production secret validation, strict CORS, basic API throttling and typed mutation payload validation.
+- Alembic migration baseline; production container applies migrations and skips demo seed data.
+- Rate limiting is process-local for now; deploy Redis/API-gateway enforcement before running multiple workers.
+
+## Product and security documentation
+
+- [Product Requirements Document](docs/PRD.md) — complete product scope, roles, workflows, data model, API map, acceptance criteria and roadmap.
+- [Security Design and Operations](docs/SECURITY.md) — current controls, threat boundaries, security requirements and public-beta release gates.
+- [Admin Guide](docs/ADMIN_GUIDE.md) — administrator workflows.
+- [Dependency Audit](docs/DEPENDENCY_AUDIT.md) — dependency and build verification status.
+
+
+### Phase 3 content lifecycle
+
+The administrator console supports company edits/archives, internship edits/archives, moderation reasons, reviewer metadata and a manual expired-vacancy sweep. Public discovery supports bounded offset pagination and excludes expired listings. See `docs/API.md`, `docs/DATABASE.md` and `docs/IMPLEMENTATION_PLAN.md` for the full workflow.
+
+
+### Dependency installation
+
+Backend runtime dependencies are in `apps/api/requirements.txt`; test tooling is isolated in `apps/api/requirements-dev.txt`. Install the latter for development/testing. Frontend direct dependencies are pinned to exact versions in `apps/web/package.json`; generate and commit `package-lock.json` in a network-enabled environment before using `npm ci` for reproducible builds.
+
+### Phase 4 — Automated vacancy intelligence
+
+A dedicated `feed_worker` Compose service polls active registered RSS/Atom feeds, applies bounded retries/backoff, records source health, suppresses common URL duplicates and closes expired vacancies. Imported listings remain pending administrator verification. Configure `FEED_SYNC_INTERVAL_MINUTES`, `FEED_WORKER_POLL_SECONDS` and `FEED_STALE_AFTER_HOURS` in `.env`. Run only one worker replica until distributed locking is implemented. See `docs/PRD.md`, `docs/SECURITY.md` and `docs/API.md`.
+
+### Phase 5 AI configuration (optional)
+
+The AI assistant, CV analyzer and interview evaluator work in local fallback mode without an external AI key. To enable an OpenAI-compatible provider, set `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL` in `.env`, then restart the API:
+
+```powershell
+docker compose up -d --force-recreate api
+```
+
+Never put the provider key in `NEXT_PUBLIC_*` variables or commit `.env`. CV text is not stored by InternIQ, but it is transmitted to the configured provider; review its retention policy before enabling provider-based CV analysis. See `docs/SECURITY.md` and `docs/API.md`.
+
+## Phase 6 — Production readiness
+
+Phase 6 adds a database readiness probe, baseline security response headers, production CORS checks, a request-size guard, non-root API container execution, CI workflows, and PostgreSQL backup/restore scripts. See `docs/PHASE_6_PRODUCTION_READINESS.md` for release and rollback procedures and known limitations.
+
+
+## Phase 8 — Application Intelligence
+
+Students upload a CV (PDF/DOCX/TXT; raw text is never stored, only detected skills) and applications are scored against each internship's required skills at apply time. Recruiters get skill-ranked applicants, shortlisting (single and top-N bulk), consented CV download, and per-listing analytics. Every application/interview event emails the candidate and writes an in-app notification. Interviews can be scheduled, rescheduled, cancelled, and confirmed/declined from the recruiter portal (`/company`) and the student dashboard. Email verification, password reset, refresh-token rotation, MFA enrollment, and Redis-backed rate limiting are also wired. See `docs/PHASE_8_APPLICATION_INTELLIGENCE.md`. Local setup: use Python 3.12/3.13 for the venv (the pinned `psycopg` has no Python 3.15 wheel).
+
+## Phase 7 — Recruiter Portal and Search Optimization
+Open `/company` to register/sign in as a recruiter. Admins approve company profiles under **Companies & feeds** before recruiters can submit listings. Recruiter-submitted listings still require moderation. Public discovery pages: `/internships`, `/companies`, `/guides`. SEO endpoints: `/robots.txt`, `/sitemap.xml`, `/llms.txt`. Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_API_URL` to your real production domain before deployment. See `docs/PHASE_7_RECRUITER_SEO_AEO.md`.
+
+## Phase 9 — AI Career Development
+
+Students can generate phased career roadmaps for a target role, analyze skill gaps from profile and CV-extracted skills, browse approved resources (Free < Plus < Pro), build day-by-day study plans, take rubric-scored skill assessments and track progress from the **Career roadmap**, **Study plans**, **Assessments**, **Learning library** and **My progress** views. Roadmap and study-plan generation share the monthly `ai_plan` quota; skill-gap analysis, resources, assessments and progress do not consume it. Admins manage resources under **Learning resources** (approval is required before students see them; mutations are audited and source URLs must use HTTPS). Development startup seeds 14 example approved resources only when the resource table is empty; production seeds none. See `docs/PHASE_9_AI_CAREER_DEVELOPMENT.md`.
+
+## Phase 10 — Assessment & Interview Platform
+
+- **Assessment centre** (student view): published assessments appear with type, difficulty, duration, points, pass mark, attempts remaining and linked-internship eligibility. Students start or resume timed attempts, answer MCQ options, technical prompts and Python coding questions (starter code, 20,000-character cap), then see score, pass/fail, time-limit flag, per-question feedback, reference answers and attempt history. Assessments linked to an internship unlock only after applying to it. Grading is deterministic: MCQ exact match, technical keyword coverage (75%) + depth (25%), coding hidden-test pass ratio (or static review when the runner is disabled).
+- **AI interviews** (student view): start text or voice mock interviews for HR, Behavioral, Business or Technical roles at beginner/intermediate/advanced difficulty, optionally linked to an internship. Questions are deterministic and role-aware. The active session offers TTS "Read question aloud", browser speech-to-text with a typed fallback and editable transcript, per-question saves and completion. Reports include overall score, readiness level, relevance/depth/structure/clarity dimensions, STAR signals, voice delivery stats (WPM, speaking time, no audio stored), strengths, improvement areas, next steps, per-question feedback, sample answers and accessible recommended resources. AI interviews share the monthly `mock_interview` quota with the legacy Practice studio.
+- **Recruiter assessment builder** (`/company`): verified recruiters create drafts with mixed or single-type questions (MCQ options/correct answer, technical keywords/model answer, coding function name/starter code/hidden test cases JSON), link an assessment to their own internship listing, publish, archive/republish and edit metadata. Questions lock after the first attempt. Attempt lists and per-candidate graded reviews are available in the portal.
+- **Code runner safety:** `apps/api/app/code_runner.py` validates Python AST/imports/dunder/attributes/builtins and executes submissions in a subprocess with `-I -S`, minimal environment, a temporary working directory and timeout. It is a prototype guard, not a container sandbox: `CODE_RUNNER_ENABLED` defaults to disabled in production (`APP_ENV=production`) unless explicitly enabled.
+- **Data/privacy:** migration `0008_assessment_interview_platform` adds `assessments`, `assessment_questions`, `assessment_attempts` and `interview_sessions`. Raw answers/code/transcripts are stored only where needed for grading/review; voice audio is never uploaded or stored. Legacy `/api/v1/interviews/*` endpoints remain unchanged.
+- **Not included:** proctoring/anti-cheat, recruiter score overrides, live audio recording storage, container-isolated code execution and automated rubric calibration. See `docs/PHASE_10_ASSESSMENT_INTERVIEW_PLATFORM.md` for endpoints, schema, scoring details and verification status.
