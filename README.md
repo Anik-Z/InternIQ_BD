@@ -4,6 +4,7 @@ AI-powered internship intelligence and preparation platform for Bangladesh.
 
 ## What is included
 - Next.js student-facing dashboard with a polished responsive UI.
+- Student profile workspace for contact details, address, academic and professional information, social links, privacy, profile photo and PDF/DOCX/TXT CV uploads.
 - FastAPI backend with JWT authentication, student profile, companies, internships, applications, preparation plans, mock interview sessions and subscription entitlements.
 - AI career development (Phase 9): phased career roadmaps, skill-gap analysis, approved learning-resource library, day-by-day study plans, rubric-scored skill assessments and progress tracking. Deterministic by default; an optional OpenAI-compatible provider enriches coaching text only.
 - Assessment & Interview Platform (Phase 10): recruiter-created MCQ/technical/coding assessments with hidden keys and test cases, timed student attempts with deterministic grading, restricted Python code runner with static fallback, AI mock interviews with browser voice input/output (transcript text only; no audio stored) and structured interview reports. Recruiter portals include an assessment builder and attempt review.
