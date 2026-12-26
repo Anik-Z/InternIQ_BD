@@ -205,6 +205,7 @@ All Phase 11 features are deterministic and do not call an AI provider.
 
 ### Admin university oversight (admin role)
 - `GET /api/v1/admin/universities` — all university accounts with owner info, approval status and counts (`verified_students`, `pending_verifications`, `career_services`, `campus_listings`, `programs`).
+- `POST /api/v1/admin/universities` — body `{name, location?, website, description (30+ chars), owner_full_name, owner_email, owner_password (10–128), approved? (default true)}`. Creates the university profile and a linked `university`-role representative account in one step; `approved=true` sets `is_verified`/`is_active` immediately, `approved=false` starts `pending_review`. Returns 201 with the admin university row. 409 for an existing representative email or case-insensitive university name; 422 for validation failures (website must start with `http://` or `https://`, short description/password). Records admin audit event `university.created` with `{name, approved, owner_email}`.
 - `PATCH /api/v1/admin/universities/{university_id}/verification` — body `{approved, reason?}`. Sets `is_verified` and `is_active` together, records admin audit event `university.verification_changed` with `{approved, reason}`, and returns the admin row. 404 for unknown university.
 - `GET /api/v1/admin/overview` additionally returns `universities` and `pending_universities` counts.
 

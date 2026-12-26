@@ -559,9 +559,11 @@ Verified in this build environment (Windows, Python 3.13):
 
 - `python -m compileall apps/api/app apps/api/alembic` — passed.
 - `pytest apps/api/tests -q` on a fresh SQLite database with
-  `CODE_RUNNER_ENABLED=true` — **67 passed** (59 prior phases + 8 Phase 12
-  tests in `tests/test_phase12.py`). The same suite passed against a fresh
-  PostgreSQL 16 database (`67 passed`).
+  `CODE_RUNNER_ENABLED=true` — **68 passed** (60 prior phases, including 6
+  Phase 11 tests, + 8 Phase 12 tests in `tests/test_phase12.py`). The same
+  suite passed against a fresh PostgreSQL 16 database (`67 passed` before the
+  admin Add-university test was added; PostgreSQL was not re-run for that
+  addition).
 - Alembic cycle on SQLite: fresh `upgrade head` → `downgrade
   0009_university_campus_integration` → `upgrade head`, ending at
   `0010_communication_automation (head)`.

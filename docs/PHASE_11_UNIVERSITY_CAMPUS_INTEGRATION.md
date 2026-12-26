@@ -188,6 +188,7 @@ to verified students of the owning university.
 | GET | `/api/v1/universities` | public | List verified active universities |
 | GET | `/api/v1/universities/{id}` | public | Verified active university detail |
 | GET | `/api/v1/admin/universities` | admin | All universities with owner and counts |
+| POST | `/api/v1/admin/universities` | admin | Create a university and representative account directly |
 | PATCH | `/api/v1/admin/universities/{id}/verification` | admin | Approve/revoke university account |
 | GET | `/api/v1/university/dashboard` | university owner | University profile and metrics |
 
@@ -200,6 +201,16 @@ Registration rules:
 - Creates a `User(role="university")` and an unverified/inactive `University`.
   Login is allowed, dashboard reads work, but management mutations require
   admin approval.
+
+Admin `POST /api/v1/admin/universities` accepts
+`{name, location?, website, description (30+ chars), owner_full_name,
+owner_email, owner_password (10–128), approved? (default true)}`. It creates the
+university and its linked `university`-role representative account in one
+transaction (`approved=true` verifies/activates immediately; `approved=false`
+starts pending review). Duplicate representative email or case-insensitive
+university name returns 409; invalid website/description/password returns 422.
+The creation is audited as `university.created` with
+`{name, approved, owner_email}` through `record_admin_action`.
 
 Admin `PATCH .../verification` accepts `{approved: bool, reason?: str}`. It sets
 both `is_verified` and `is_active` to `approved`, logs
@@ -360,6 +371,10 @@ Phase 11 tests (`apps/api/tests/test_phase11.py`) cover:
 - Campus program validation, draft/published visibility, capacity, duplicate
   registration, cancellation/re-registration, roster access and ended/closed
   program enforcement.
+- Admin direct university creation (`POST /api/v1/admin/universities`) with
+  representative account, validation, duplicate checks, immediate approval vs
+  pending review, representative login, public visibility and
+  `university.created` audit (`test_admin_can_add_university_with_representative_account`).
 
 Run:
 
@@ -382,6 +397,14 @@ Verified in this build environment (Windows, Python 3.13):
   `CODE_RUNNER_ENABLED=true` — **59 passed** (54 prior phases + 5 Phase 11
   tests in `tests/test_phase11.py`). The same suite also passed against a
   fresh PostgreSQL 16 database.
+- Later admin Add-university extension: the new
+  `test_admin_can_add_university_with_representative_account` passed; the full
+  suite is **68 passed** on a fresh SQLite database (68 tests including newer
+  phases); PostgreSQL was not re-run for this small addition. The admin
+  **Universities → Add university** browser flow was also verified live on
+  temporary development servers (filled form → created and approved a
+  university plus representative login, row appeared with counts and the
+  representative email).
 - Alembic cycle on SQLite and PostgreSQL 16: fresh `upgrade head` →
   `downgrade 0008_assessment_interview_platform` → `upgrade head`, ending at
   `0009_university_campus_integration (head)`. All five Phase 11 tables and
