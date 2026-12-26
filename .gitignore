@@ -8,8 +8,11 @@ node_modules/
 .next/
 dist/
 coverage/
+*.tsbuildinfo
 .pytest_cache/
 backups/
+cv_storage/
+_cvtest/
 .env.backup
 *.dump
 *.sql
