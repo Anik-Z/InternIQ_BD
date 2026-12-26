@@ -465,6 +465,17 @@ class UniversityRegisterIn(BaseModel):
     description: str = Field(min_length=30, max_length=10000)
 
 
+class AdminUniversityCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=180)
+    location: str = Field(default="Dhaka, Bangladesh", max_length=180)
+    website: str = Field(min_length=8, max_length=500)
+    description: str = Field(min_length=30, max_length=10000)
+    owner_full_name: str = Field(min_length=2, max_length=160)
+    owner_email: str = Field(min_length=3, max_length=255)
+    owner_password: str = Field(min_length=10, max_length=128)
+    approved: bool = True
+
+
 class AdminUniversityVerificationIn(BaseModel):
     approved: bool
     reason: str = Field(default="", max_length=2000)
