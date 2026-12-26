@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, func, text
 from .database import Base, engine, get_db
 from .models import User, StudentProfile, Company, Internship, Application, PreparationPlan, MockInterview, SubscriptionPlan, UserSubscription, UsageRecord, InternshipSource, AdminAuditLog, AIKnowledgeDocument, AIUsageLog, CvUpload, InterviewSchedule, Notification, CareerRoadmap, StudyPlan, SkillAssessment, SkillProgress, Resource, Assessment, AssessmentQuestion, AssessmentAttempt, InterviewSession, University, UniversityStudentVerification, UniversityCareerService, CampusProgram, CampusProgramRegistration, NotificationPreference, NotificationDelivery, MessageThread, Message, AutomationRun
-from .schemas import RegisterIn, LoginIn, ProfileUpdate, CompanyIn, CompanyUpdateIn, InternshipIn, InternshipUpdateIn, ApplicationIn, PlanIn, InterviewStartIn, InterviewSubmitIn, InternshipSourceIn, AccountStatusIn, ListingStatusIn, VerificationIn, ApplicationUpdateIn, SourceUpdateIn, SubscriptionAssignIn, AIChatIn, CVAnalyzeIn, AIKnowledgeIn, RecruiterRegisterIn, RecruiterListingIn, RecruiterListingUpdateIn, RecruiterApplicationStatusIn, VerifyEmailIn, ResendVerificationIn, ForgotPasswordIn, ResetPasswordIn, RefreshTokenIn, MfaVerifyIn, MfaDisableIn, CvSkillGapInV2, ShortlistIn, BulkShortlistIn, InterviewScheduleIn, InterviewUpdateIn, InterviewRespondIn, MatchRecomputeIn, CareerRoadmapIn, CareerRoadmapUpdateIn, CareerSkillGapIn, StudyPlanIn, StudyTaskUpdateIn, StudyPlanUpdateIn, SkillAssessmentIn, SkillAssessmentSubmitIn, LearningResourceIn, LearningResourceUpdateIn, LearningResourceApprovalIn, MilestoneProgressIn, AssessmentIn, AssessmentUpdateIn, AssessmentSubmitIn, AIInterviewStartIn, AIInterviewAnswerIn, UniversityRegisterIn, AdminUniversityVerificationIn, StudentUniversityVerificationIn, UniversityVerificationDecisionIn, UniversityCareerServiceIn, UniversityCareerServiceUpdateIn, UniversityListingIn, UniversityListingUpdateIn, CampusProgramIn, CampusProgramUpdateIn, NotificationPreferenceUpdateIn, MessageThreadCreateIn, MessageCreateIn, MessageThreadUpdateIn, AutomationRunIn
+from .schemas import RegisterIn, LoginIn, ProfileUpdate, CompanyIn, CompanyUpdateIn, InternshipIn, InternshipUpdateIn, ApplicationIn, PlanIn, InterviewStartIn, InterviewSubmitIn, InternshipSourceIn, AccountStatusIn, ListingStatusIn, VerificationIn, ApplicationUpdateIn, SourceUpdateIn, SubscriptionAssignIn, AIChatIn, CVAnalyzeIn, AIKnowledgeIn, RecruiterRegisterIn, RecruiterListingIn, RecruiterListingUpdateIn, RecruiterApplicationStatusIn, VerifyEmailIn, ResendVerificationIn, ForgotPasswordIn, ResetPasswordIn, RefreshTokenIn, MfaVerifyIn, MfaDisableIn, CvSkillGapInV2, ShortlistIn, BulkShortlistIn, InterviewScheduleIn, InterviewUpdateIn, InterviewRespondIn, MatchRecomputeIn, CareerRoadmapIn, CareerRoadmapUpdateIn, CareerSkillGapIn, StudyPlanIn, StudyTaskUpdateIn, StudyPlanUpdateIn, SkillAssessmentIn, SkillAssessmentSubmitIn, LearningResourceIn, LearningResourceUpdateIn, LearningResourceApprovalIn, MilestoneProgressIn, AssessmentIn, AssessmentUpdateIn, AssessmentSubmitIn, AIInterviewStartIn, AIInterviewAnswerIn, UniversityRegisterIn, AdminUniversityVerificationIn, AdminUniversityCreateIn, StudentUniversityVerificationIn, UniversityVerificationDecisionIn, UniversityCareerServiceIn, UniversityCareerServiceUpdateIn, UniversityListingIn, UniversityListingUpdateIn, CampusProgramIn, CampusProgramUpdateIn, NotificationPreferenceUpdateIn, MessageThreadCreateIn, MessageCreateIn, MessageThreadUpdateIn, AutomationRunIn
 from .entitlements import PLANS, check_entitlement
 from .security import hash_password, verify_password, create_token, current_user, admin_user
 from . import email as email_service
@@ -3302,6 +3302,34 @@ def university_public_detail(university_id: str, db: Session = Depends(get_db)):
 def admin_universities(user: User = Depends(admin_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(University).order_by(University.created_at.desc())).all()
     return [_admin_university_dict(row, db) for row in rows]
+
+
+@app.post("/api/v1/admin/universities", status_code=201)
+def admin_create_university(payload: AdminUniversityCreateIn, user: User = Depends(admin_user),
+                            db: Session = Depends(get_db)):
+    email = payload.owner_email.lower().strip()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "Email already registered")
+    name = payload.name.strip()
+    if db.scalar(select(University).where(func.lower(University.name) == name.lower())):
+        raise HTTPException(409, "University already exists")
+    website = payload.website.strip()
+    if not website.startswith(("https://", "http://")):
+        raise HTTPException(422, "University website must start with https:// or http://")
+    owner = User(email=email, full_name=payload.owner_full_name.strip(),
+                 password_hash=hash_password(payload.owner_password), role="university")
+    db.add(owner); db.flush()
+    logo = "".join(part[0] for part in name.split()[:2]).upper() or "UN"
+    approved = bool(payload.approved)
+    university = University(
+        name=name, location=payload.location.strip(), website=website,
+        description=payload.description.strip(), owner_user_id=owner.id,
+        is_verified=approved, is_active=approved, logo_text=logo[:8])
+    db.add(university); db.flush()
+    record_admin_action(db, user, "university.created", "university", university.id,
+                        {"name": university.name, "approved": approved, "owner_email": email})
+    db.commit(); db.refresh(university)
+    return _admin_university_dict(university, db)
 
 
 @app.patch("/api/v1/admin/universities/{university_id}/verification")
