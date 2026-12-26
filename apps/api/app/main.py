@@ -58,6 +58,8 @@ async def request_rate_limit(request: Request, call_next):
     # CV uploads are multipart and legitimately larger than the JSON body cap.
     if request.url.path == "/api/v1/cv/upload":
         max_body = max(max_body, int(os.getenv("CV_MAX_BYTES", str(10 * 1024 * 1024))) + 1024 * 1024)
+    if request.url.path == "/api/v1/students/me/photo":
+        max_body = max(max_body, int(os.getenv("PROFILE_PHOTO_MAX_BYTES", str(5 * 1024 * 1024))) + 1024 * 1024)
     content_length = request.headers.get("content-length")
     if content_length:
         try:
@@ -273,7 +275,25 @@ def me(user: User = Depends(current_user)): return user_dict(user)
 def user_dict(user):
     profile = user.profile
     sub = user.subscription
-    return {"id":user.id,"email":user.email,"full_name":user.full_name,"role":user.role,"profile":{"university":profile.university,"department":profile.department,"graduation_year":profile.graduation_year,"interests":profile.interests,"skills":profile.skills} if profile else None,"subscription":{"plan_code":sub.plan_code,"status":sub.status} if sub else {"plan_code":"free","status":"active"}}
+    profile_data = None
+    if profile:
+        profile_data = {
+            "university": profile.university, "department": profile.department,
+            "graduation_year": profile.graduation_year, "interests": profile.interests,
+            "skills": profile.skills, "full_name": profile.full_name or user.full_name,
+            "phone": profile.phone, "alternate_email": profile.alternate_email,
+            "date_of_birth": profile.date_of_birth, "gender": profile.gender,
+            "address": profile.address, "district": profile.district,
+            "division": profile.division, "postal_code": profile.postal_code,
+            "headline": profile.headline, "bio": profile.bio,
+            "website": profile.website, "linkedin": profile.linkedin,
+            "github": profile.github, "portfolio": profile.portfolio,
+            "languages": profile.languages, "education": profile.education,
+            "experience": profile.experience, "projects": profile.projects,
+            "visibility": profile.visibility,
+            "profile_photo_url": "/api/v1/students/me/photo" if profile.profile_photo_key else "",
+        }
+    return {"id":user.id,"email":user.email,"full_name":user.full_name,"role":user.role,"profile":profile_data,"subscription":{"plan_code":sub.plan_code,"status":sub.status} if sub else {"plan_code":"free","status":"active"}}
 
 def record_admin_action(db: Session, actor: User, action: str, entity_type: str, entity_id: str, details: dict | None = None):
     db.add(AdminAuditLog(actor_user_id=actor.id, action=action, entity_type=entity_type, entity_id=entity_id, details=details or {}))
@@ -286,8 +306,71 @@ def get_profile(user: User = Depends(current_user)): return user_dict(user)["pro
 def update_profile(payload: ProfileUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not user.profile:
         user.profile = StudentProfile(user_id=user.id)
-    for key, value in payload.model_dump(exclude_unset=True).items(): setattr(user.profile, key, value)
+    changes = payload.model_dump(exclude_unset=True)
+    if "full_name" in changes:
+        user.full_name = changes["full_name"] or user.full_name
+        setattr(user.profile, "full_name", changes["full_name"])
+        changes.pop("full_name")
+    for key, value in changes.items(): setattr(user.profile, key, value)
     db.commit(); return user_dict(user)["profile"]
+
+PROFILE_PHOTO_EXTENSIONS = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+def profile_photo_root() -> str:
+    root = os.getenv("PROFILE_PHOTO_STORAGE_DIR", "profile_photos")
+    os.makedirs(root, exist_ok=True)
+    return root
+
+@app.post("/api/v1/students/me/photo")
+async def upload_profile_photo(file: UploadFile = File(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    max_bytes = int(os.getenv("PROFILE_PHOTO_MAX_BYTES", str(5 * 1024 * 1024)))
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise HTTPException(413, "Profile photo exceeds the 5 MB limit")
+    filename = os.path.basename(file.filename or "photo")
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    if ext not in PROFILE_PHOTO_EXTENSIONS or content_type not in PROFILE_PHOTO_EXTENSIONS.values():
+        raise HTTPException(415, "Unsupported profile photo type. Upload a JPG, PNG or WEBP image.")
+    if not data:
+        raise HTTPException(400, "Profile photo is empty")
+    import uuid as _uuid
+    storage_key = f"{user.id}/{_uuid.uuid4()}-{re.sub(r'[^A-Za-z0-9._-]', '_', filename)[:120]}"
+    path = os.path.join(profile_photo_root(), storage_key)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+    if not user.profile:
+        user.profile = StudentProfile(user_id=user.id)
+    old_key = user.profile.profile_photo_key
+    if old_key:
+        old_path = os.path.join(profile_photo_root(), old_key)
+        if os.path.exists(old_path):
+            os.remove(old_path)
+    user.profile.profile_photo_key = storage_key
+    db.commit(); db.refresh(user)
+    return {"profile_photo_url": "/api/v1/students/me/photo", "content_type": content_type}
+
+@app.get("/api/v1/students/me/photo")
+def get_profile_photo(user: User = Depends(current_user)):
+    if not user.profile or not user.profile.profile_photo_key:
+        raise HTTPException(404, "Profile photo not uploaded")
+    path = os.path.join(profile_photo_root(), user.profile.profile_photo_key)
+    if not os.path.exists(path):
+        raise HTTPException(404, "Profile photo file is missing")
+    ext = path.rsplit(".", 1)[-1].lower()
+    return FileResponse(path, media_type=PROFILE_PHOTO_EXTENSIONS.get(ext, "application/octet-stream"))
+
+@app.delete("/api/v1/students/me/photo")
+def delete_profile_photo(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.profile or not user.profile.profile_photo_key:
+        raise HTTPException(404, "Profile photo not uploaded")
+    path = os.path.join(profile_photo_root(), user.profile.profile_photo_key)
+    if os.path.exists(path):
+        os.remove(path)
+    user.profile.profile_photo_key = ""
+    db.commit()
+    return {"deleted": True}
 
 @app.get("/api/v1/companies")
 def list_companies(q: str = "", limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0), response: Response = None, db: Session = Depends(get_db)):
