@@ -73,9 +73,11 @@ provider-free. See
   duplicate email and case-insensitive duplicate name return 409, website must
   start with `https://` or `http://`, and description requires 30+ characters.
   Only admins (`GET /api/v1/admin/universities`,
-  `PATCH /api/v1/admin/universities/{id}/verification`) can approve or revoke;
-  changes are audited as `university.verification_changed` and admin overview
-  includes university/pending counts.
+  `POST /api/v1/admin/universities` to add a university + representative
+  account, and `PATCH /api/v1/admin/universities/{id}/verification`) can
+  create, approve or revoke; creation is audited as `university.created` and
+  verification changes as `university.verification_changed`, and admin
+  overview includes university/pending counts.
 - Student verification: students submit one active affiliation request to an
   approved university (`POST /api/v1/students/me/university-verification`);
   duplicates return 409, cross-university active affiliation returns 409,
@@ -182,13 +184,19 @@ fixes (see `docs/PHASE_8_APPLICATION_INTELLIGENCE.md`).
 ## Checks completed for this build
 
 - `pytest apps/api/tests -q` on a fresh SQLite DB with
-  `CODE_RUNNER_ENABLED=true` — **67 passed** (59 prior phases + 8 Phase 12
-  tests in `tests/test_phase12.py`). The same suite passed against a fresh
-  PostgreSQL 16 database (`67 passed`). Phase 12 tests cover preference
-  validation/WhatsApp opt-in, multi-channel delivery + read + retry, category
-  gating, WhatsApp quota + upgrade retry, messaging flow/isolation, recruiter
-  message quota with free student replies, interview/deadline automations with
-  dedupe and worker sweep, and admin communication observability + retry.
+  `CODE_RUNNER_ENABLED=true` — **68 passed** (60 prior phases, including 6
+  Phase 11 tests, + 8 Phase 12 tests in `tests/test_phase12.py`). The same
+  suite passed against a fresh PostgreSQL 16 database (`67 passed` before the
+  admin Add-university test was added; PostgreSQL re-run of the 68-test suite
+  was not repeated for this small addition). Phase 11 now also covers direct
+  admin creation of a university + representative account (403 for non-admins,
+  validation, duplicates, immediate approval vs pending, representative login,
+  public visibility and `university.created` audit). Phase 12 tests cover
+  preference validation/WhatsApp opt-in, multi-channel delivery + read + retry,
+  category gating, WhatsApp quota + upgrade retry, messaging flow/isolation,
+  recruiter message quota with free student replies, interview/deadline
+  automations with dedupe and worker sweep, and admin communication
+  observability + retry.
 - `python -m compileall apps/api/app apps/api/alembic` — passed.
 - Alembic fresh SQLite cycle: upgrade to head
   (`0010_communication_automation`), downgrade to
@@ -208,7 +216,10 @@ fixes (see `docs/PHASE_8_APPLICATION_INTELLIGENCE.md`).
   (university registration → admin approval → student affiliation request →
   university approval → career service publication → student view); the only
   console errors were `/favicon.ico` 404s, fixed by adding
-  `apps/web/app/icon.svg`.
+  `apps/web/app/icon.svg`. The admin **Universities → Add university** form was
+  also verified live later (form submit created and approved a university +
+  representative account, refreshed counts and showed the representative
+  email).
 - Phase 12 live browser flow against temporary API/web servers (ports 8012 /
   3012, separate temporary SQLite DB, stopped afterwards) passed: student
   notification bell/inbox with delivery badges, preferences validation
