@@ -1,0 +1,18 @@
+# InternIQ BD
+
+InternIQ BD is an internship discovery and preparation platform for students and early-career candidates in Bangladesh.
+
+## Public resources
+- `/internships`: verified live internship opportunities. Listings marked as sample or demonstration are not real vacancies.
+- `/companies`: company directory and employer profiles.
+- `/guides`: practical internship, CV and interview guidance for Bangladesh.
+- `/company`: recruiter portal. This is an account workflow, not a public information page.
+
+## Accuracy and trust
+- A listing is described as verified only after platform moderation.
+- Listing status and deadlines can change. Applicants should confirm current details with the employer using its official application channel.
+- Sample data is illustrative and must not be presented as a real vacancy.
+- Do not infer that a company endorses InternIQ BD unless the platform has confirmed the relationship.
+
+## Audience and scope
+The platform focuses on internships in Bangladesh, including technology, business, marketing, finance and related early-career fields.

@@ -112,7 +112,7 @@ Recruiter registration, company approval, recruiter listing and applicant workfl
 - [x] Shared `mock_interview` quota with legacy Practice studio; quota-preserving validation failures; usage log rows; creator notification on assessment submission.
 - [x] Migration `0008_assessment_interview_platform` (guarded), six Phase 10 test functions, student Assessment centre / AI interviews views and recruiter assessment builder/attempt viewer in `/company`.
 - [x] Documentation updated across API, database, PRD, admin guide, security and Phase 10 spec; 54 backend tests pass; SQLite migration cycle, compileall, typecheck and production build pass.
-- [ ] Follow-ups: production code execution in a container/OS sandbox, live PostgreSQL migration rehearsal of `0008`, browser end-to-end/real microphone verification, proctoring/anti-cheat, recruiter score override, and survey/adaptive question bank (no `question_bank` table yet).
+- [ ] Follow-ups: production code execution in a container/OS sandbox, browser end-to-end/real microphone verification, proctoring/anti-cheat, recruiter score override, and survey/adaptive question bank (no `question_bank` table yet). `0008` and the Phase 10 tests passed as part of the later PostgreSQL 16 migration/test runs.
 
 ## Phase 11 delivered — University & Campus Integration
 
@@ -123,4 +123,19 @@ Recruiter registration, company approval, recruiter listing and applicant workfl
 - [x] Campus recruitment programs with validation, draft/published/closed/archived workflow, capacity, duplicate/cancel/re-register handling, ended/closed enforcement, owner-scoped rosters and notifications.
 - [x] Migration `0009_university_campus_integration` (guarded; SQLite batch mode for `internships` FK columns), `/university` portal, student **Campus & university** view, admin **Universities** console, root university login redirect and admin overview cards.
 - [x] Documentation updated across README, build status, API, database, PRD, admin guide, security and Phase 11 spec; 59 backend tests pass; compileall, SQLite migration cycle, typecheck and production build pass.
-- [ ] Follow-ups: live PostgreSQL migration rehearsal of `0009`, live browser end-to-end run, document-based verification provider, program payment/attendance workflows and careers-services analytics.
+- [x] Follow-up verification: PostgreSQL 16 migration cycle passed for `0009_university_campus_integration` (and the full suite passed against PostgreSQL 16); live browser flow (university registration → admin approval → student verification → career service publication → student view) passed; `/favicon.ico` 404 fixed with `apps/web/app/icon.svg`.
+- [ ] Follow-ups: document-based verification provider, program payment/attendance workflows and careers-services analytics.
+
+## Phase 12 delivered — Communication & Automation
+
+- [x] Notification inbox metadata (`read_at`, `action_url`, `category`, `dedupe_key`) with the existing `/api/v1/notifications/me` list shape preserved and legacy notification types unchanged.
+- [x] Per-user notification preferences (email, WhatsApp opt-in with normalized `+digits` number and opt-in timestamp, category toggles) with 422 validation and no partial side effects.
+- [x] Per-channel delivery records (`email`/`whatsapp`; `queued|sent|logged|failed|skipped`) and retry by owner (`POST /notifications/{id}/retry`) or admin (`POST /admin/notifications/deliveries/{id}/retry`, audited `notification.delivery_retried`).
+- [x] WhatsApp adapter: Meta Cloud API when credentials are configured, otherwise `dev_log` (`logged`); email reuses the existing SMTP/dev-log adapter.
+- [x] Entitlements moved to `apps/api/app/entitlements.py` with `recruiter_messages_per_month` (20/150/500) and `whatsapp_notifications_per_month` (5/60/300); over-quota WhatsApp copies are `skipped` and retryable after upgrade; recruiter messages are metered and student replies are free.
+- [x] Recruiter–student messaging: one application-scoped thread, messages (1–4000 chars), unread/read state, close/reopen, message notifications without copying message text, student **Messages** view, recruiter panel, standalone `/messages` route.
+- [x] Deterministic automations: idempotent `interview_reminders` and `application_reminders` sweeps, `automation_runs` observability, audited admin trigger `automation.run_triggered`, single-instance `notification_worker` service and `run_once()`.
+- [x] Admin **Communication & automations** console and admin APIs (summary, delivery list/filters/retry, automation run/list).
+- [x] Migration `0010_communication_automation` (guarded, SQLite batch mode, plan-entitlement backfill, full downgrade), eight Phase 12 tests, docs updated across README, build status, API, database, PRD, admin guide, security and Phase 12 spec.
+- [x] Verification: compileall, 67 backend tests on fresh SQLite and PostgreSQL 16, SQLite and PostgreSQL 16 `upgrade head` → `downgrade 0009` → `upgrade head` cycles, `npm run typecheck` and `npm run build`.
+- [ ] Follow-ups: real SMTP/Meta Cloud API delivery verification, multi-replica worker lease, WhatsApp templates/webhooks/receipts, message attachments/real-time updates, payment provider integration; Phase 12 live browser flow passed on temporary dev servers (see build status), while production/Compose browser smoke tests, worker poll-loop run and real provider delivery remain outstanding.
