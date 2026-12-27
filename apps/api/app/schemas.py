@@ -17,6 +17,26 @@ class ProfileUpdate(BaseModel):
     graduation_year: Optional[int] = None
     interests: Optional[list[str]] = None
     skills: Optional[list[str]] = None
+    full_name: Optional[str] = Field(default=None, max_length=160)
+    phone: Optional[str] = Field(default=None, max_length=32)
+    alternate_email: Optional[str] = Field(default=None, max_length=255)
+    date_of_birth: Optional[str] = Field(default=None, max_length=10)
+    gender: Optional[str] = Field(default=None, max_length=30)
+    address: Optional[str] = Field(default=None, max_length=500)
+    district: Optional[str] = Field(default=None, max_length=100)
+    division: Optional[str] = Field(default=None, max_length=100)
+    postal_code: Optional[str] = Field(default=None, max_length=20)
+    headline: Optional[str] = Field(default=None, max_length=180)
+    bio: Optional[str] = Field(default=None, max_length=5000)
+    website: Optional[str] = Field(default=None, max_length=700)
+    linkedin: Optional[str] = Field(default=None, max_length=700)
+    github: Optional[str] = Field(default=None, max_length=700)
+    portfolio: Optional[str] = Field(default=None, max_length=700)
+    languages: Optional[list[str]] = Field(default=None, max_length=30)
+    education: Optional[list[Any]] = Field(default=None, max_length=30)
+    experience: Optional[list[Any]] = Field(default=None, max_length=30)
+    projects: Optional[list[Any]] = Field(default=None, max_length=30)
+    visibility: Optional[str] = Field(default=None, pattern="^(private|applications_only|public)$")
 
 class CompanyIn(BaseModel):
     name: str = Field(min_length=2, max_length=180)

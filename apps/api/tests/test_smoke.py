@@ -331,6 +331,37 @@ def test_ai_status_and_assistant_require_authentication():
         assert client.post('/api/v1/ai/assistant', json={'question':'How do I prepare?'}).status_code in (401, 403)
 
 
+def test_student_profile_updates_and_is_authenticated():
+    with TestClient(app) as client:
+        login = client.post('/api/v1/auth/login', json={
+            'email': 'student@interniq.bd', 'password': 'InternIQ123!'
+        })
+        assert login.status_code == 200
+        headers = {'Authorization': f"Bearer {login.json()['access_token']}"}
+        updated = client.patch('/api/v1/students/me', headers=headers, json={
+            'full_name': 'InternIQ Student',
+            'phone': '+8801700000000',
+            'address': 'Dhaka',
+            'district': 'Dhaka',
+            'division': 'Dhaka',
+            'headline': 'Software engineering student',
+            'bio': 'Interested in backend engineering and student technology projects.',
+            'skills': ['Python', 'React'],
+            'languages': ['Bangla', 'English'],
+            'education': [{'institution': 'Test University', 'degree': 'BSc CSE'}],
+            'visibility': 'applications_only',
+        })
+        assert updated.status_code == 200
+        data = updated.json()
+        assert data['phone'] == '+8801700000000'
+        assert data['district'] == 'Dhaka'
+        assert data['skills'] == ['Python', 'React']
+        assert data['visibility'] == 'applications_only'
+        fetched = client.get('/api/v1/students/me', headers=headers)
+        assert fetched.status_code == 200
+        assert fetched.json()['full_name'] == 'InternIQ Student'
+
+
 def test_ai_assistant_returns_fallback_and_verified_sources_shape():
     with TestClient(app) as client:
         login = client.post('/api/v1/auth/login', json={'email':'student@interniq.bd','password':'InternIQ123!'}).json()
