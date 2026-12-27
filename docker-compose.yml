@@ -113,7 +113,7 @@ services:
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
       INTERNAL_API_URL: ${INTERNAL_API_URL:-http://api:8000/api/v1}
     ports:
-      - "3000:3000"
+      - "3002:3000"
     depends_on:
       api:
         condition: service_healthy
