@@ -19,7 +19,7 @@ AI-powered internship intelligence and preparation platform for Bangladesh.
 1. Copy `.env.example` to `.env`.
 2. Edit `.env` and set unique values for `POSTGRES_PASSWORD` and `JWT_SECRET` (at least 48 characters).
 3. Run `docker compose up --build`.
-3. Open the web app at http://localhost:3000 and API docs at http://localhost:8000/docs.
+3. Open the web app at http://localhost:3002 and API docs at http://localhost:8000/docs.
 
 Demo logins are created only in development mode (`APP_ENV=development`):
 - Student: `student@interniq.bd` / `InternIQ123!`
