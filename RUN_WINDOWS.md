@@ -20,7 +20,7 @@ docker compose logs -f api feed_worker
 ```
 
 5. Open:
-- Web: http://localhost:3000
+- Web: http://localhost:3002
 - API docs: http://localhost:8000/docs
 
 The worker automatically checks active, registered RSS/Atom sources based on `FEED_SYNC_INTERVAL_MINUTES`. New imported listings remain pending until an administrator verifies them. The worker also closes listings whose configured expiry timestamp has passed.
