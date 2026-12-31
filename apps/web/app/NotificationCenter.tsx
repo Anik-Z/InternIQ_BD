@@ -95,6 +95,7 @@ type Props = {
 export default function NotificationCenter({ token, notify, buttonClassName, onNavigate }: Props) {
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
+  const popoverRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'inbox' | 'preferences'>('inbox');
   const [summary, setSummary] = useState<any>({ total: 0, unread: 0, by_category: {} });
@@ -167,8 +168,15 @@ export default function NotificationCenter({ token, notify, buttonClassName, onN
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
     };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!popoverRef.current?.contains(event.target as Node)) setOpen(false);
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
   }, [open]);
 
   const markRead = async (item: any) => {
@@ -260,12 +268,14 @@ export default function NotificationCenter({ token, notify, buttonClassName, onN
   const categories = Object.keys(summary?.by_category || {});
 
   return (
-    <>
+    <div ref={popoverRef} className="relative flex-none">
       <button
         type="button"
         aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className={buttonClassName || 'relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen((value) => !value)}
       >
         <Bell size={17} />
         {unread > 0 && (
@@ -277,16 +287,10 @@ export default function NotificationCenter({ token, notify, buttonClassName, onN
 
       {open && (
         <div
-          className="fixed inset-0 z-[120] overflow-y-auto bg-slate-900/40 p-3 backdrop-blur-sm md:p-8"
-          onClick={() => setOpen(false)}
+          role="dialog"
+          aria-label="Notifications"
+          className="absolute right-0 top-full z-[120] mt-2 max-h-[min(80dvh,44rem)] w-[min(90vw,28rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-2xl"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Notifications"
-            className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 p-5">
               <div>
                 <div className="text-[10px] font-extrabold uppercase tracking-[2px] text-indigo-600">Notification centre</div>
@@ -522,9 +526,8 @@ export default function NotificationCenter({ token, notify, buttonClassName, onN
                 )}
               </div>
             )}
-          </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
