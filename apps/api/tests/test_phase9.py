@@ -217,10 +217,12 @@ def test_learning_resources_require_approval_and_plan_access():
         created = client.post('/api/v1/admin/resources', headers=admin, json={
             'title': f'P9 Free Resource {_tag()}', 'category': 'Technology', 'skill_level': 'Beginner',
             'access_level': 'free', 'source_url': 'https://example.com/lesson',
-            'description': 'A free test lesson for Python practice.', 'skills': ['Python']})
+            'description': 'A free test lesson for Python practice.', 'skills': ['Python'],
+            'target_roles': ['Data Analyst']})
         assert created.status_code == 201, created.text
         resource = created.json()
         assert resource['is_approved'] is False
+        assert resource['target_roles'] == ['Data Analyst']
 
         hidden_list = client.get('/api/v1/career/resources?skill=Python', headers=headers).json()
         assert all(item['id'] != resource['id'] for item in hidden_list)
@@ -235,6 +237,10 @@ def test_learning_resources_require_approval_and_plan_access():
 
         visible = client.get('/api/v1/career/resources?skill=Python', headers=headers).json()
         assert any(item['id'] == resource['id'] for item in visible)
+        analyst_resources = client.get('/api/v1/career/resources?role=Data%20Analyst', headers=headers).json()
+        assert any(item['id'] == resource['id'] for item in analyst_resources)
+        engineer_resources = client.get('/api/v1/career/resources?role=Software%20Engineer', headers=headers).json()
+        assert all(item['id'] != resource['id'] for item in engineer_resources)
         detail = client.get(f"/api/v1/career/resources/{resource['id']}", headers=headers)
         assert detail.status_code == 200 and detail.json()['title'] == resource['title']
 
@@ -260,8 +266,10 @@ def test_learning_resources_require_approval_and_plan_access():
         assert plus_detail.status_code == 200
 
         updated = client.patch(f"/api/v1/admin/resources/{resource['id']}", headers=admin,
-                               json={'title': f'P9 Updated Resource {_tag()}'})
+                               json={'title': f'P9 Updated Resource {_tag()}',
+                                     'target_roles': ['Software Engineer']})
         assert updated.status_code == 200 and updated.json()['title'].startswith('P9 Updated Resource')
+        assert updated.json()['target_roles'] == ['Software Engineer']
         invalid_update = client.patch(f"/api/v1/admin/resources/{resource['id']}", headers=admin,
                                       json={'source_url': 'ftp://example.com/nope'})
         assert invalid_update.status_code == 400
