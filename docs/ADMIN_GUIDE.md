@@ -16,7 +16,7 @@ University representatives use the dedicated `/university` portal (not the stude
 - **Companies & feeds:** add companies to the directory used by students.
 - **Universities:** review pending university registrations, add a university and its representative account directly with **Add university** (name, location, website, description, representative name/email/temporary password, optional approve-immediately), see per-university student/service/listing/program counts, and approve or revoke accounts. Creation is audited as `university.created`; approval/revocation is audited as `university.verification_changed`. Revocation hides that university's campus content from students and blocks management immediately.
 - **RSS source registry:** register public HTTPS feeds, sync them, and pause/resume sources.
-- **Learning resources:** create, edit and approve/unapprove student learning resources; new resources stay hidden until approved.
+- **Learning resources:** create, edit and approve/unapprove student learning resources; new resources stay hidden until approved. Tag resources with suggested roles so students can filter the learning library by career goal.
 - **Subscriptions:** review plan entitlements and manually assign plans to students.
 - **Communication & automations:** monitor notification/delivery/messaging counts, channel modes, run reminder sweeps, inspect automation run history and retry failed or quota-skipped deliveries.
 
@@ -58,10 +58,10 @@ Use `/health` for process liveness and `/ready` for database readiness. Before r
 
 The **Learning resources** admin page lists all resources, including unapproved ones. New resources start unapproved and are hidden from students, recommendations and roadmaps until you approve them. Source URLs, when provided, must use `https://`; plain HTTP, FTP and other schemes are rejected. Available access levels are `free`, `plus` and `pro` — students only see approved resources at or below their current plan (Free < Plus < Pro).
 
-- UI: enter title, category, skill level, access level, HTTPS source URL, skills (comma separated) and description, then **Save for review**. Use **Approve/Unapprove** to toggle visibility and **Edit** to update title, access level, source URL or skills.
-- API: `GET/POST /api/v1/admin/resources`, `PATCH /api/v1/admin/resources/{id}` and `PATCH /api/v1/admin/resources/{id}/approval` (`{"is_approved": true|false, "reason": "..."}`). Approval records the reviewer ID and timestamp.
+- UI: enter title, category, skill level, access level, HTTPS source URL, skills, suggested roles (comma separated) and description, then **Save for review**. Use **Approve/Unapprove** to toggle visibility and **Edit** to update title, access level, source URL, skills or roles.
+- API: `GET/POST /api/v1/admin/resources`, `PATCH /api/v1/admin/resources/{id}` and `PATCH /api/v1/admin/resources/{id}/approval` (`{"is_approved": true|false, "reason": "..."}`). Resources may include a `target_roles` array. Approval records the reviewer ID and timestamp.
 - Audit: creation, edits and approval changes are written to the admin audit log (`resource.created`, `resource.updated`, `resource.approval_changed`).
-- Development seed data adds 14 approved example resources only when the resources table is empty and demo seeding is enabled; production seeds no resources. Review and replace seeded links with vetted material before any public launch.
+- Development startup seeds approved reference resources and idempotently adds free YouTube course searches tagged to roles such as software engineering, data analysis, design, marketing, QA, cloud and business. Search URLs show current third-party results; review links and course quality before public launch. Production seeds no demo resources.
 
 Student career features (roadmaps, skill-gap analysis, study plans, assessments and progress) are described in `docs/PHASE_9_AI_CAREER_DEVELOPMENT.md`. Roadmap and study-plan generation share the monthly `ai_plan` quota with preparation plans. Resource approval is a review gate only; there is no delete endpoint, automated link-health check or reporting workflow yet.
 

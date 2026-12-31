@@ -58,10 +58,11 @@ errors fall back to the deterministic text.
   never cross the student's plan access level.
 
 ### Learning library
-- `GET /api/v1/career/resources?skill=&category=&limit=` lists admin-approved
+- `GET /api/v1/career/resources?skill=&category=&role=&limit=` lists admin-approved
   resources the student's plan can access (Free < Plus < Pro). `skill` matches
   the canonical skill or raw text in the title, description and skills, and
-  `category` is an exact, case-insensitive filter.
+  `category` is an exact, case-insensitive filter. `role` matches an exact,
+  case-insensitive suggested role; resources without role tags remain general.
 - `GET /api/v1/career/resources/{id}` returns resource detail. Unapproved
   resources are `404`; approved resources above the student's plan return
   `403` with `{"code": "PREMIUM_RESOURCE", "message": ...}`.
@@ -171,9 +172,11 @@ New tables in migration `0007_career_development`:
 `resources` metadata columns used by Phase 9: `skills`, `is_approved`,
 `reviewed_by_user_id`, `reviewed_at`.
 
-Development startup seeds 14 approved example resources (10 free, 2 Plus,
-2 Pro) only when the resources table is empty and demo seeding runs; no
-resource seeding occurs in production.
+Development startup seeds 14 approved reference resources and adds a curated,
+role-tagged set of free YouTube course searches idempotently; production does
+not seed demo resources. YouTube search links open current results rather than
+embedding or copying third-party course content. Migration
+`0012_resource_target_roles` adds suggested-role metadata to resources.
 
 ## Frontend
 
