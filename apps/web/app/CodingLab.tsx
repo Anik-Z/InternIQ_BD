@@ -1,279 +1,541 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
-  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronDown, CircleHelp, Code2,
-  Filter, Lightbulb, Play, RotateCcw, Search, Send, Terminal, XCircle,
+  ArrowLeft, BookOpen, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight,
+  CircleHelp, Code2, Filter, History, Lightbulb, Play, RefreshCw, RotateCcw,
+  Search, Send, Terminal, Trophy, XCircle,
 } from 'lucide-react';
 import {
   CODING_LAB_PROBLEMS, starterCode, type PracticeLanguage, type PracticeProblem,
 } from './codingLabProblems';
+import {
+  CodingApiError, LocalCodeRunner, codingApi, errorText, formatValue, isAbortedError,
+  localHints, localProblemDetail, localProblemsResponse, stableStringify,
+  type CodingLabOutcome, type CodingLabProblemDetail, type CodingLabProblemsResponse,
+  type CodingLabProgress, type CodingLabRunResponse, type CodingLabSubmitResponse,
+  type CodingLabSubmissionSummary, type ServerProblemSummary,
+} from './codingLabClient';
+import CodingLabProgressPanel from './CodingLabProgress';
 
-type Props = { userId: string; notify: (message: string) => void; onBack: () => void };
-type WorkerRecord = { worker: Worker; url: string };
-type TestOutcome = {
-  args: unknown[];
-  expected: unknown;
-  actual?: unknown;
-  passed: boolean;
-  error?: string;
+type Props = { userId: string; token: string; notify: (message: string) => void; onBack: () => void };
+type PanelView = 'practice' | 'progress';
+type ResultState = {
+  mode: 'run' | 'submit';
+  source: 'server' | 'local';
+  status: string;
+  passed: number;
+  total: number;
+  runtime_ms?: number;
+  outcomes: CodingLabOutcome[];
+  detail?: string;
+  error?: string | null;
+  notice?: string;
+  submissionId?: string;
 };
-type RunResult = { outcomes: TestOutcome[]; submitted: boolean };
-type WorkerMessage = { id: number; ready?: boolean; actuals?: unknown[]; error?: string };
 
-const JS_WORKER_SOURCE = [
-  'self.onmessage = (event) => {',
-  '  const { id, code, functionName, cases } = event.data;',
-  '  try {',
-  '    const getFunction = new Function(code + "\\nreturn typeof " + functionName + " === \\"function\\" ? " + functionName + " : null;");',
-  '    const solution = getFunction();',
-  '    if (typeof solution !== "function") throw new Error("Define the requested function: " + functionName);',
-  '    const actuals = cases.map((test) => solution(...test.args));',
-  '    self.postMessage({ id, actuals });',
-  '  } catch (error) {',
-  '    self.postMessage({ id, error: error && error.message ? error.message : String(error) });',
-  '  }',
-  '};',
-].join('\n');
+const PAGE_SIZE = 25;
+const DIFFICULTY_ORDER = ['Easy', 'Medium', 'Hard'];
 
-const PY_WORKER_SOURCE = [
-  'let pyodidePromise;',
-  'self.onmessage = async (event) => {',
-  '  const { id, code, functionName, cases } = event.data;',
-  '  try {',
-  '    const { loadPyodide } = await import("https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs");',
-  '    if (!pyodidePromise) pyodidePromise = loadPyodide();',
-  '    const pyodide = await pyodidePromise;',
-  '    self.postMessage({ id, ready: true });',
-  '    pyodide.globals.set("_lab_source", code);',
-  '    pyodide.globals.set("_lab_function_name", functionName);',
-  '    pyodide.globals.set("_lab_cases_json", JSON.stringify(cases));',
-  '    const result = await pyodide.runPythonAsync(',
-  '      "import json as _json\\n" +',
-  '      "_namespace = {\\\"__name__\\\": \\\"__main__\\\"}\\n" +',
-  '      "exec(_lab_source, _namespace, _namespace)\\n" +',
-  '      "_solution = _namespace.get(_lab_function_name)\\n" +',
-  '      "if not callable(_solution): raise NameError(\\\"Define the requested function: \\\" + _lab_function_name)\\n" +',
-  '      "_cases = _json.loads(_lab_cases_json)\\n" +',
-  '      "_json.dumps([_solution(*case[\\\"args\\\"]) for case in _cases])"',
-  '    );',
-  '    self.postMessage({ id, actuals: JSON.parse(result) });',
-  '  } catch (error) {',
-  '    self.postMessage({ id, error: error && error.message ? error.message : String(error) });',
-  '  }',
-  '};',
-].join('\n');
-
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? String(value);
+function mergedIds(current: string[], incoming: string[]): string[] {
+  const next = new Set(current);
+  incoming.forEach((id) => next.add(id));
+  return next.size === current.length ? current : Array.from(next);
 }
 
-function formatValue(value: unknown): string {
-  if (value === undefined) return 'undefined';
-  return JSON.stringify(value, null, 2) ?? String(value);
+function isLocalFallbackError(error: unknown): boolean {
+  if (isAbortedError(error)) return false;
+  if (!(error instanceof CodingApiError)) return false;
+  return error.status === 0 || error.status === 404 || error.status >= 500;
 }
 
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function statusLabel(status: string): string {
+  if (status === 'accepted') return 'Accepted';
+  if (status === 'wrong_answer') return 'Wrong answer';
+  if (status === 'runtime_error') return 'Runtime error';
+  if (status === 'time_limit_exceeded') return 'Time limit exceeded';
+  if (status === 'invalid_submission') return 'Invalid submission';
+  if (status === 'runner_disabled') return 'Runner disabled';
+  if (status === 'runner_busy') return 'Runner busy';
+  if (status === 'runner_unavailable') return 'Runner unavailable';
+  return status.replace(/_/g, ' ');
 }
 
-export default function CodingLab({ userId, notify, onBack }: Props) {
+function statusTone(status: string): string {
+  if (status === 'accepted') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  if (status === 'wrong_answer') return 'bg-rose-50 text-rose-700 border-rose-200';
+  if (status === 'runner_disabled') return 'bg-amber-50 text-amber-800 border-amber-200';
+  return 'bg-rose-50 text-rose-700 border-rose-200';
+}
+
+function difficultyTone(level: string): string {
+  if (level === 'Easy') return 'bg-emerald-50 text-emerald-700';
+  if (level === 'Medium') return 'bg-amber-50 text-amber-700';
+  return 'bg-rose-50 text-rose-700';
+}
+
+export default function CodingLab({ userId, token, notify, onBack }: Props) {
+  const [view, setView] = useState<PanelView>('practice');
   const [selectedId, setSelectedId] = useState(CODING_LAB_PROBLEMS[0].id);
   const [language, setLanguage] = useState<PracticeLanguage>('JavaScript');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [solvedIds, setSolvedIds] = useState<string[]>([]);
   const [storageReady, setStorageReady] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('All topics');
   const [difficultyFilter, setDifficultyFilter] = useState('All levels');
   const [statusFilter, setStatusFilter] = useState('All problems');
-  const [showHint, setShowHint] = useState(false);
+  const [page, setPage] = useState(1);
+  const [items, setItems] = useState<ServerProblemSummary[]>([]);
+  const [meta, setMeta] = useState<CodingLabProblemsResponse['meta'] | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState('');
+  const [detail, setDetail] = useState<CodingLabProblemDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [serverOffline, setServerOffline] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [progress, setProgress] = useState<CodingLabProgress | null>(null);
+  const [progressLoading, setProgressLoading] = useState(false);
+  const [progressError, setProgressError] = useState('');
+  const [progressRefresh, setProgressRefresh] = useState(0);
+  const [revealedHints, setRevealedHints] = useState<string[]>([]);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [hintLoading, setHintLoading] = useState(false);
+  const [hintError, setHintError] = useState('');
   const [busy, setBusy] = useState<'run' | 'submit' | ''>('');
-  const [result, setResult] = useState<RunResult | null>(null);
+  const [result, setResult] = useState<ResultState | null>(null);
   const [runtimeError, setRuntimeError] = useState('');
+
   const editorRef = useRef<HTMLTextAreaElement>(null);
-  const workersRef = useRef<Partial<Record<PracticeLanguage, WorkerRecord>>>({});
-  const runIdRef = useRef(0);
+  const runnerRef = useRef<LocalCodeRunner | null>(null);
+  if (!runnerRef.current) runnerRef.current = new LocalCodeRunner();
+  const runAbortRef = useRef<AbortController | null>(null);
+  const runSeqRef = useRef(0);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const storageWarnedRef = useRef(false);
   const userStorageKey = `interniq:coding-lab:v1:${encodeURIComponent(userId)}`;
 
-  const selectedProblem = CODING_LAB_PROBLEMS.find((problem) => problem.id === selectedId) || CODING_LAB_PROBLEMS[0];
-  const draftKey = `${selectedProblem.id}:${language}`;
-  const code = drafts[draftKey] ?? starterCode(selectedProblem, language);
-  const topics = useMemo(() => ['All topics', ...Array.from(new Set(CODING_LAB_PROBLEMS.map((problem) => problem.topic)))], []);
-  const filteredProblems = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-    return CODING_LAB_PROBLEMS.filter((problem) => {
-      if (topicFilter !== 'All topics' && problem.topic !== topicFilter) return false;
-      if (difficultyFilter !== 'All levels' && problem.difficulty !== difficultyFilter) return false;
-      if (statusFilter === 'Solved' && !solvedIds.includes(problem.id)) return false;
-      if (statusFilter === 'Unsolved' && solvedIds.includes(problem.id)) return false;
-      return !normalizedSearch || `${problem.title} ${problem.topic}`.toLowerCase().includes(normalizedSearch);
-    });
-  }, [difficultyFilter, search, solvedIds, statusFilter, topicFilter]);
+  const seedProblem = useMemo<PracticeProblem>(
+    () => CODING_LAB_PROBLEMS.find((problem) => problem.id === selectedId) || CODING_LAB_PROBLEMS[0],
+    [selectedId],
+  );
+  const shownDetail = useMemo(
+    () => detail || localProblemDetail(seedProblem, solvedIds),
+    [detail, seedProblem, solvedIds],
+  );
+  const hintTotal = Math.max(1, shownDetail.hints_total || localHints(selectedId, seedProblem.hint).length);
+  const draftKey = `${seedProblem.id}:${language}`;
+  const code = drafts[draftKey] ?? starterCode(seedProblem, language);
+  const topics = meta?.topics?.length ? meta.topics : Array.from(new Set(CODING_LAB_PROBLEMS.map((problem) => problem.topic)));
+  const isSolved = solvedIds.includes(seedProblem.id);
 
+  const appendSolved = useCallback((problemId: string) => {
+    setSolvedIds((old) => (old.includes(problemId) ? old : [...old, problemId]));
+  }, []);
+
+  // Restore local drafts, preferences and cached solved progress.
   useEffect(() => {
     try {
       const saved = localStorage.getItem(userStorageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          if (parsed.drafts && typeof parsed.drafts === 'object') setDrafts(parsed.drafts);
-          if (Array.isArray(parsed.solvedIds)) setSolvedIds(parsed.solvedIds.filter((id: unknown) => typeof id === 'string'));
-          if (CODING_LAB_PROBLEMS.some((problem) => problem.id === parsed.selectedId)) setSelectedId(parsed.selectedId);
+          if (parsed.drafts && typeof parsed.drafts === 'object') {
+            const cleanDrafts: Record<string, string> = {};
+            Object.entries(parsed.drafts as Record<string, unknown>).forEach(([key, value]) => {
+              if (typeof value === 'string') cleanDrafts[key] = value;
+            });
+            setDrafts(cleanDrafts);
+          }
+          if (Array.isArray(parsed.solvedIds)) {
+            const known = new Set(CODING_LAB_PROBLEMS.map((problem) => problem.id));
+            setSolvedIds(Array.from(new Set(
+              parsed.solvedIds.filter((id: unknown): id is string => typeof id === 'string' && known.has(id)),
+            )));
+          }
+          if (typeof parsed.selectedId === 'string' && CODING_LAB_PROBLEMS.some((problem) => problem.id === parsed.selectedId)) {
+            setSelectedId(parsed.selectedId);
+          }
           if (parsed.language === 'Python' || parsed.language === 'JavaScript') setLanguage(parsed.language);
         }
       }
     } catch (error) {
-      notify(`Could not restore coding lab progress: ${getErrorMessage(error)}`);
+      notify(`Could not restore coding lab progress: ${errorText(error)}`);
     } finally {
       setStorageReady(true);
     }
   }, [notify, userStorageKey]);
 
+  // Persist drafts and local practice state in this browser.
   useEffect(() => {
     if (!storageReady) return;
     try {
       localStorage.setItem(userStorageKey, JSON.stringify({ drafts, solvedIds, selectedId, language }));
     } catch (error) {
-      notify(`Could not save coding lab progress: ${getErrorMessage(error)}`);
+      if (!storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        notify(`Could not save coding lab progress in this browser: ${errorText(error)}`);
+      }
     }
-  }, [drafts, language, selectedId, solvedIds, storageReady, userStorageKey, notify]);
+  }, [drafts, language, notify, selectedId, serverOffline, solvedIds, storageReady, userStorageKey]);
 
+  // Dispose browser workers and abort any in-flight request on unmount.
   useEffect(() => () => {
-    Object.values(workersRef.current).forEach((record) => {
-      if (!record) return;
-      record.worker.terminate();
-      URL.revokeObjectURL(record.url);
-    });
+    runSeqRef.current += 1;
+    runAbortRef.current?.abort();
+    runnerRef.current?.dispose();
   }, []);
 
-  const getWorker = (runnerLanguage: PracticeLanguage): WorkerRecord => {
-    const existing = workersRef.current[runnerLanguage];
-    if (existing) return existing;
-    const source = runnerLanguage === 'Python' ? PY_WORKER_SOURCE : JS_WORKER_SOURCE;
-    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
-    const worker = new Worker(url, { type: runnerLanguage === 'Python' ? 'module' : 'classic' });
-    const record = { worker, url };
-    workersRef.current[runnerLanguage] = record;
-    return record;
-  };
+  // Debounce search and return to the first page when the query changes.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
-  const terminateWorker = (runnerLanguage: PracticeLanguage) => {
-    const record = workersRef.current[runnerLanguage];
-    if (!record) return;
-    record.worker.terminate();
-    URL.revokeObjectURL(record.url);
-    delete workersRef.current[runnerLanguage];
-  };
-
-  const execute = async (
-    runnerLanguage: PracticeLanguage,
-    problem: PracticeProblem,
-    source: string,
-    cases: PracticeProblem['tests'],
-  ): Promise<unknown[]> => {
-    const record = getWorker(runnerLanguage);
-    const id = ++runIdRef.current;
-    return new Promise((resolve, reject) => {
-      let timeoutId = 0;
-      let finished = false;
-      const finish = (callback: () => void) => {
-        if (finished) return;
-        finished = true;
-        window.clearTimeout(timeoutId);
-        record.worker.removeEventListener('message', onMessage);
-        record.worker.removeEventListener('error', onError);
-        callback();
-      };
-      const startTimeout = (duration: number, message: string) => {
-        window.clearTimeout(timeoutId);
-        timeoutId = window.setTimeout(() => {
-          finish(() => {
-            terminateWorker(runnerLanguage);
-            reject(new Error(message));
-          });
-        }, duration);
-      };
-      const onMessage = (event: MessageEvent<WorkerMessage>) => {
-        if (event.data.id !== id) return;
-        if (event.data.ready) {
-          startTimeout(8000, 'Execution exceeded the 8 second limit. The worker was stopped.');
-          return;
-        }
-        finish(() => {
-          if (event.data.error) reject(new Error(event.data.error));
-          else if (Array.isArray(event.data.actuals)) resolve(event.data.actuals);
-          else reject(new Error('The runner returned an invalid result.'));
-        });
-      };
-      const onError = (event: ErrorEvent) => finish(() => {
-        terminateWorker(runnerLanguage);
-        reject(new Error(event.message || 'The browser worker could not start.'));
+  // Catalog: server pagination/filtering with a local fallback when offline.
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    setListLoading(true);
+    setListError('');
+    if (serverOffline) {
+      const local = localProblemsResponse({
+        solvedIds,
+        search,
+        topic: topicFilter === 'All topics' ? '' : topicFilter,
+        difficulty: difficultyFilter === 'All levels' ? '' : difficultyFilter,
+        status: statusFilter === 'Solved' ? 'solved' : statusFilter === 'Unsolved' ? 'unsolved' : '',
+        page,
+        page_size: PAGE_SIZE,
       });
-
-      startTimeout(runnerLanguage === 'Python' ? 60000 : 8000, runnerLanguage === 'Python'
-        ? 'Python is taking too long to start. Check your connection and try again.'
-        : 'Execution exceeded the 8 second limit. The worker was stopped.');
-      record.worker.addEventListener('message', onMessage);
-      record.worker.addEventListener('error', onError);
-      try {
-        record.worker.postMessage({
-          id,
-          code: source,
-          functionName: problem.functionName,
-          cases: cases.map(({ args }) => ({ args })),
-        });
-      } catch (error) {
-        finish(() => reject(error));
-      }
-    });
-  };
-
-  const run = async (mode: 'run' | 'submit') => {
-    if (busy) return;
-    const tests = mode === 'run' ? selectedProblem.tests.slice(0, 2) : selectedProblem.tests;
-    setBusy(mode);
-    setResult(null);
-    setRuntimeError('');
-    try {
-      const actuals = await execute(language, selectedProblem, code, tests);
-      const outcomes = tests.map((testCase, index) => {
-        const actual = actuals[index];
-        return {
-          args: testCase.args,
-          expected: testCase.expected,
-          actual,
-          passed: stableStringify(actual) === stableStringify(testCase.expected),
-        };
-      });
-      if (actuals.length !== tests.length) throw new Error('The runner returned an unexpected number of results.');
-      setResult({ outcomes, submitted: mode === 'submit' });
-      if (mode === 'submit' && outcomes.every((outcome) => outcome.passed)) {
-        setSolvedIds((old) => old.includes(selectedProblem.id) ? old : [...old, selectedProblem.id]);
-        notify('Accepted — all practice tests passed. Progress is saved on this browser.');
-      }
-    } catch (error) {
-      setRuntimeError(getErrorMessage(error));
-      if (mode === 'submit') setResult({ outcomes: [], submitted: true });
-    } finally {
-      setBusy('');
+      setItems(local.items);
+      setMeta(local.meta);
+      if (local.meta.page !== page) setPage(local.meta.page);
+      setListLoading(false);
+      return () => { active = false; controller.abort(); };
     }
-  };
+    codingApi.listProblems(token, {
+      search,
+      topic: topicFilter === 'All topics' ? '' : topicFilter,
+      difficulty: difficultyFilter === 'All levels' ? '' : difficultyFilter,
+      status: statusFilter === 'Solved' ? 'solved' : statusFilter === 'Unsolved' ? 'unsolved' : '',
+      page,
+      page_size: PAGE_SIZE,
+    }, controller.signal).then((data) => {
+      if (!active) return;
+      if (data.meta.pages < page) {
+        setPage(data.meta.pages);
+        return;
+      }
+      setItems(data.items);
+      setMeta(data.meta);
+      setListError('');
+    }).catch((error) => {
+      if (!active || isAbortedError(error)) return;
+      const local = localProblemsResponse({
+        solvedIds,
+        search,
+        topic: topicFilter === 'All topics' ? '' : topicFilter,
+        difficulty: difficultyFilter === 'All levels' ? '' : difficultyFilter,
+        status: statusFilter === 'Solved' ? 'solved' : statusFilter === 'Unsolved' ? 'unsolved' : '',
+        page,
+        page_size: PAGE_SIZE,
+      });
+      setItems(local.items);
+      setMeta(local.meta);
+      setListError(`Server catalog unavailable (${errorText(error)}). Showing local practice problems.`);
+      setServerOffline(true);
+    }).finally(() => {
+      if (active) setListLoading(false);
+    });
+    return () => { active = false; controller.abort(); };
+  }, [difficultyFilter, page, refreshTick, search, serverOffline, solvedIds, statusFilter, token, topicFilter]);
+
+  // Problem detail, hints and examples: server detail with local fallback.
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    const localSeed = CODING_LAB_PROBLEMS.find((problem) => problem.id === selectedId);
+    setDetailError('');
+    if (localSeed) setDetail(localProblemDetail(localSeed, solvedIds));
+    if (!localSeed || !selectedId) return () => { active = false; controller.abort(); };
+    if (serverOffline) {
+      setDetailLoading(false);
+      return () => { active = false; controller.abort(); };
+    }
+    setDetailLoading(true);
+    codingApi.getProblem(token, selectedId, controller.signal).then((data) => {
+      if (!active) return;
+      setDetail(data);
+    }).catch((error) => {
+      if (!active || isAbortedError(error)) return;
+      setDetail(localProblemDetail(localSeed, solvedIds));
+      if (isLocalFallbackError(error)) setServerOffline(true);
+      else setDetailError(errorText(error));
+    }).finally(() => {
+      if (active) setDetailLoading(false);
+    });
+    return () => { active = false; controller.abort(); };
+    // Solved IDs only affect fallback metadata; do not refetch on local solving.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, serverOffline, token]);
+
+  // Progress summary; also merges accepted server problems into the local cache.
+  useEffect(() => {
+    if (serverOffline) {
+      setProgress(null);
+      setProgressError('');
+      setProgressLoading(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setProgressLoading(true);
+    setProgressError('');
+    codingApi.getProgress(token, controller.signal).then((data) => {
+      if (controller.signal.aborted) return;
+      setProgress(data);
+      setSolvedIds((old) => mergedIds(old, data.solved_ids));
+    }).catch((error) => {
+      if (controller.signal.aborted || isAbortedError(error)) return;
+      if (isLocalFallbackError(error)) setServerOffline(true);
+      else setProgressError(errorText(error));
+    }).finally(() => {
+      if (!controller.signal.aborted) setProgressLoading(false);
+    });
+    return () => controller.abort();
+  }, [progressRefresh, serverOffline, token]);
+
+  const abortActiveRun = useCallback(() => {
+    runSeqRef.current += 1;
+    runAbortRef.current?.abort();
+    runAbortRef.current = null;
+    setBusy('');
+  }, []);
 
   const selectProblem = (problem: PracticeProblem) => {
+    if (problem.id === selectedId) return;
+    abortActiveRun();
     setSelectedId(problem.id);
-    setShowHint(false);
+    setDetail(null);
+    setDetailError('');
+    setRevealedHints([]);
+    setHintsOpen(false);
+    setHintLoading(false);
+    setHintError('');
+    setResult(null);
+    setRuntimeError('');
+  };
+
+  const changeLanguage = (nextLanguage: PracticeLanguage) => {
+    if (nextLanguage === language) return;
+    abortActiveRun();
+    setLanguage(nextLanguage);
+    setResult(null);
+    setRuntimeError('');
+    setRevealedHints([]);
+    setHintError('');
+  };
+
+  const resetEditor = () => {
+    setDrafts((old) => ({ ...old, [draftKey]: starterCode(seedProblem, language) }));
     setResult(null);
     setRuntimeError('');
   };
 
   const updateCode = (value: string) => setDrafts((old) => ({ ...old, [draftKey]: value }));
+
+  const revealNextHint = async () => {
+    if (hintLoading) return;
+    const index = revealedHints.length;
+    if (index >= hintTotal) return;
+    const problemId = selectedId;
+    const fallback = () => {
+      const hints = localHints(problemId, seedProblem.hint);
+      const text = hints[index];
+      if (text) setRevealedHints((old) => (old.length === index ? [...old, text] : old));
+      else setHintError('That hint is not available.');
+    };
+    setHintLoading(true);
+    setHintError('');
+    try {
+      if (serverOffline) {
+        fallback();
+        return;
+      }
+      const response = await codingApi.getHint(token, problemId, index);
+      if (selectedIdRef.current !== problemId) return;
+      setRevealedHints((old) => (old.length === index ? [...old, response.hint] : old));
+    } catch (error) {
+      if (isAbortedError(error) || selectedIdRef.current !== problemId) return;
+      fallback();
+      setHintError('Server hint unavailable; showing the offline hint.');
+    } finally {
+      if (selectedIdRef.current === problemId) setHintLoading(false);
+    }
+  };
+
+  const toggleHints = () => {
+    if (hintsOpen) {
+      setHintsOpen(false);
+      return;
+    }
+    setHintsOpen(true);
+    if (revealedHints.length === 0 && !hintLoading) void revealNextHint();
+  };
+
+  const run = async (mode: 'run' | 'submit') => {
+    if (busy) return;
+    const controller = new AbortController();
+    runAbortRef.current?.abort();
+    runAbortRef.current = controller;
+    const seq = ++runSeqRef.current;
+    const problem = seedProblem;
+    const source = code;
+    const activeLanguage = language;
+    const isCurrent = () => seq === runSeqRef.current && !controller.signal.aborted;
+    setBusy(mode);
+    setResult(null);
+    setRuntimeError('');
+
+    const runLocal = async (notice: string) => {
+      const tests = mode === 'run' ? problem.tests.slice(0, 2) : problem.tests;
+      const actuals = await runnerRef.current!.execute(activeLanguage, problem, source, tests, controller.signal);
+      if (!isCurrent()) return;
+      if (actuals.length !== tests.length) throw new Error('The runner returned an unexpected number of results.');
+      const outcomes: CodingLabOutcome[] = tests.map((testCase, index) => ({
+        index,
+        args: testCase.args,
+        expected: testCase.expected,
+        actual: actuals[index],
+        passed: stableStringify(actuals[index]) === stableStringify(testCase.expected),
+      }));
+      const passed = outcomes.filter((outcome) => outcome.passed).length;
+      const accepted = passed === outcomes.length;
+      setResult({
+        mode,
+        source: 'local',
+        status: accepted ? 'accepted' : 'wrong_answer',
+        passed,
+        total: outcomes.length,
+        outcomes,
+        notice,
+      });
+      if (mode === 'submit' && accepted) {
+        appendSolved(problem.id);
+        notify(activeLanguage === 'JavaScript'
+          ? 'Accepted — all local practice tests passed. Progress is saved on this browser.'
+          : 'Accepted in local fallback — all practice tests passed and progress is saved on this browser.');
+      }
+    };
+
+    try {
+      if (activeLanguage === 'JavaScript') {
+        await runLocal('JavaScript runs locally in a disposable browser worker and is not sent to the server.');
+        return;
+      }
+      if (serverOffline) {
+        await runLocal('The server is offline; Python ran locally in a browser worker. This fallback result is not saved to server history.');
+        return;
+      }
+      try {
+        if (mode === 'run') {
+          const response: CodingLabRunResponse = await codingApi.runPython(token, problem.id, source, controller.signal);
+          if (!isCurrent()) return;
+          if (!response.enabled || !response.evaluated) {
+            await runLocal('The server Python runner is disabled; ran locally in a browser worker.');
+            return;
+          }
+          setResult({
+            mode,
+            source: 'server',
+            status: response.status,
+            passed: response.passed,
+            total: response.total,
+            runtime_ms: response.runtime_ms,
+            outcomes: response.outcomes || [],
+            detail: response.detail,
+            error: response.error,
+            notice: 'Evaluated on the server against the public examples.',
+          });
+          return;
+        }
+        const response: CodingLabSubmitResponse = await codingApi.submitPython(token, problem.id, source, controller.signal);
+        if (!isCurrent()) return;
+        if (!response.enabled || !response.evaluated || !response.submission) {
+          await runLocal('The server Python runner is disabled; ran locally in a browser worker. This fallback result is not saved to server history.');
+          return;
+        }
+        const accepted = response.status === 'accepted';
+        const outcomes: CodingLabOutcome[] = (response.results || []).map((row, index) => ({
+          index,
+          passed: Boolean(row.passed),
+          error: row.error || null,
+          hidden: true,
+        }));
+        setResult({
+          mode,
+          source: 'server',
+          status: response.status,
+          passed: response.passed,
+          total: response.total,
+          runtime_ms: response.runtime_ms,
+          outcomes,
+          detail: response.detail,
+          error: response.error,
+          submissionId: response.submission.id,
+          notice: accepted
+            ? 'Saved to your server submission history.'
+            : 'Saved to your submission history. Hidden test inputs and outputs stay on the server.',
+        });
+        setDetail((old) => (old ? {
+          ...old,
+          solved: response.solved || old.solved,
+          attempts: (old.attempts || 0) + 1,
+          accepted: (old.accepted || 0) + (accepted ? 1 : 0),
+          last_status: response.status,
+        } : old));
+        if (accepted) {
+          appendSolved(problem.id);
+          notify('Accepted — all server-side tests passed. Submission saved to your history.');
+        }
+        setProgressRefresh((value) => value + 1);
+        return;
+      } catch (error) {
+        if (!isCurrent() || isAbortedError(error)) return;
+        if (!isLocalFallbackError(error)) throw error;
+        if (error instanceof CodingApiError && (error.status === 0 || error.status >= 500)) {
+          setServerOffline(true);
+        }
+        await runLocal('The server runner was unavailable; fell back to local browser execution. This fallback result is not saved to server history.');
+      }
+    } catch (error) {
+      if (isCurrent() && !isAbortedError(error)) setRuntimeError(errorText(error));
+    } finally {
+      if (seq === runSeqRef.current) {
+        setBusy('');
+        if (runAbortRef.current === controller) runAbortRef.current = null;
+      }
+    }
+  };
+
+  const cancelRun = () => {
+    if (!busy) return;
+    abortActiveRun();
+    setRuntimeError('Execution cancelled.');
+  };
+
+  const retryServer = () => {
+    setServerOffline(false);
+    setRefreshTick((value) => value + 1);
+    setProgressRefresh((value) => value + 1);
+  };
 
   const indentAtCursor = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Tab') {
@@ -285,11 +547,17 @@ export default function CodingLab({ userId, notify, onBack }: Props) {
       requestAnimationFrame(() => editor.setSelectionRange(start + 4, start + 4));
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v' || event.shiftKey && event.key === 'Insert') {
+    const pasteShortcut = ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v')
+      || (event.shiftKey && event.key === 'Insert');
+    if (pasteShortcut) {
       event.preventDefault();
-      notify('Paste is disabled in this practice editor. Type your solution to build the habit.');
+      notify('Paste is discouraged in this practice editor. Type your solution to build the habit.');
     }
   };
+
+  const selectedNumber = meta?.total_problems
+    ? shownDetail.number
+    : CODING_LAB_PROBLEMS.findIndex((problem) => problem.id === seedProblem.id) + 1;
 
   return (
     <div className="space-y-4">
@@ -304,213 +572,411 @@ export default function CodingLab({ userId, notify, onBack }: Props) {
             </div>
             <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Build your problem-solving muscle.</h2>
             <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-300">
-              Work through 100 original DSA exercises, test your ideas, and keep a personal record of what you solve.
-              JavaScript and Python run locally in a disposable browser worker.
+              Work through 100 original DSA exercises with progressive hints and supporting details. Python run and
+              submit requests use the server sandbox with saved history and progress; JavaScript and offline fallback
+              run locally in a disposable browser worker.
             </p>
+            <div className="mt-4 inline-flex rounded-xl bg-white/10 p-1" role="tablist" aria-label="Coding lab sections">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === 'practice'}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-extrabold transition ${view === 'practice' ? 'bg-white text-indigo-800 shadow-sm' : 'text-indigo-100 hover:bg-white/10'}`}
+                onClick={() => setView('practice')}
+              >
+                <Terminal size={12} /> Practice
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === 'progress'}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[10px] font-extrabold transition ${view === 'progress' ? 'bg-white text-indigo-800 shadow-sm' : 'text-indigo-100 hover:bg-white/10'}`}
+                onClick={() => setView('progress')}
+              >
+                <History size={12} /> Progress &amp; history
+              </button>
+            </div>
           </div>
-          <div className="grid min-w-[150px] grid-cols-2 gap-2">
+          <div className="grid min-w-[170px] grid-cols-2 gap-2">
             <div className="rounded-xl border border-white/10 bg-white/5 p-3">
               <div className="text-xl font-extrabold">{solvedIds.length}</div>
-              <div className="text-[10px] text-slate-300">Solved here</div>
+              <div className="text-[10px] text-slate-300">Solved</div>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-              <div className="text-xl font-extrabold">{CODING_LAB_PROBLEMS.length}</div>
+              <div className="text-xl font-extrabold">{meta?.total_problems ?? CODING_LAB_PROBLEMS.length}</div>
               <div className="text-[10px] text-slate-300">Practice tasks</div>
             </div>
           </div>
         </div>
       </section>
 
-      <div className="grid items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
-        <aside className="panel min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-extrabold">Problem set</h3>
-            <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-700">{filteredProblems.length} / 100</span>
-          </div>
-          <label className="relative mt-3 block">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input aria-label="Search problems" className="field pl-9" placeholder="Search title or topic" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </label>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <label className="relative">
-              <Filter size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <select aria-label="Filter by topic" className="field appearance-none pl-7 pr-6 text-[10px]" value={topicFilter} onChange={(event) => setTopicFilter(event.target.value)}>
-                {topics.map((topic) => <option key={topic}>{topic}</option>)}
-              </select>
-              <ChevronDown size={12} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+      {(serverOffline || listError) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-900" role="status">
+          <span>
+            <b>Local fallback active.</b>{' '}
+            {listError || 'The server could not be reached. Catalog, drafts and solved progress remain available locally.'}
+          </span>
+          <button type="button" className="secondary-btn bg-white" onClick={retryServer}>
+            <RefreshCw size={12} /> Retry server
+          </button>
+        </div>
+      )}
+
+      {view === 'progress' ? (
+        <CodingLabProgressPanel
+          token={token}
+          serverOffline={serverOffline}
+          solvedIds={solvedIds}
+          progress={progress}
+          progressLoading={progressLoading}
+          progressError={progressError}
+          onRefreshProgress={() => setProgressRefresh((value) => value + 1)}
+          onRetryServer={retryServer}
+        />
+      ) : (
+        <div className="grid items-start gap-4 xl:grid-cols-[290px_minmax(0,1fr)]">
+          <aside className="panel min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-sm font-extrabold">Problem set</h3>
+              <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-700">
+                {meta ? `${meta.total} / ${meta.total_problems}` : '100'}
+              </span>
+            </div>
+            <label className="relative mt-3 block">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input aria-label="Search problems" className="field pl-9" placeholder="Search title, topic or tags" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
             </label>
-            <select aria-label="Filter by difficulty" className="field px-2 text-[10px]" value={difficultyFilter} onChange={(event) => setDifficultyFilter(event.target.value)}>
-              {['All levels', 'Easy', 'Medium', 'Hard'].map((level) => <option key={level}>{level}</option>)}
-            </select>
-            <select aria-label="Filter by completion" className="field col-span-2 px-2 text-[10px]" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              {['All problems', 'Unsolved', 'Solved'].map((status) => <option key={status}>{status}</option>)}
-            </select>
-          </div>
-          <div className="mt-3 max-h-[55vh] space-y-1 overflow-y-auto pr-1">
-            {filteredProblems.map((problem) => {
-              const isSelected = selectedProblem.id === problem.id;
-              const isSolved = solvedIds.includes(problem.id);
-              return (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <label className="relative">
+                <Filter size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <select
+                  aria-label="Filter by topic"
+                  className="field appearance-none pl-7 pr-6 text-[10px]"
+                  value={topicFilter}
+                  onChange={(event) => { setTopicFilter(event.target.value); setPage(1); }}
+                >
+                  <option>All topics</option>
+                  {topics.map((topic) => <option key={topic}>{topic}</option>)}
+                </select>
+                <ChevronDown size={12} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400" />
+              </label>
+              <select
+                aria-label="Filter by difficulty"
+                className="field px-2 text-[10px]"
+                value={difficultyFilter}
+                onChange={(event) => { setDifficultyFilter(event.target.value); setPage(1); }}
+              >
+                <option>All levels</option>
+                {DIFFICULTY_ORDER.map((level) => <option key={level}>{level}</option>)}
+              </select>
+              <select
+                aria-label="Filter by completion"
+                className="field col-span-2 px-2 text-[10px]"
+                value={statusFilter}
+                onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}
+              >
+                <option>All problems</option>
+                <option>Unsolved</option>
+                <option>Solved</option>
+              </select>
+            </div>
+            <div className={`mt-3 max-h-[55vh] space-y-1 overflow-y-auto pr-1 ${listLoading ? 'opacity-60' : ''}`} aria-busy={listLoading}>
+              {listLoading && <div className="rounded-lg bg-slate-50 px-2 py-1 text-center text-[10px] text-slate-500" role="status">Loading problems…</div>}
+              {items.map((problem) => {
+                const active = seedProblem.id === problem.id;
+                const solved = solvedIds.includes(problem.id) || problem.solved;
+                return (
+                  <button
+                    type="button"
+                    key={problem.id}
+                    aria-current={active ? 'true' : undefined}
+                    onClick={() => selectProblem(CODING_LAB_PROBLEMS.find((item) => item.id === problem.id) || seedProblem)}
+                    className={`flex w-full items-start gap-2 rounded-xl border p-2.5 text-left transition ${active ? 'border-indigo-200 bg-indigo-50' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <span className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-md text-[9px] font-extrabold ${solved ? 'bg-emerald-100 text-emerald-700' : active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>
+                      {solved ? <Check size={12} /> : String(problem.number).padStart(2, '0')}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11px] font-extrabold text-slate-800">{problem.title}</span>
+                      <span className="mt-1 flex items-center justify-between gap-1">
+                        <span className="truncate text-[9px] text-slate-500">{problem.topic}</span>
+                        <span className={`text-[9px] font-bold ${problem.difficulty === 'Easy' ? 'text-emerald-600' : problem.difficulty === 'Medium' ? 'text-amber-600' : 'text-rose-600'}`}>{problem.difficulty}</span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+              {!listLoading && !items.length && (
+                <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">No problems match these filters.</div>
+              )}
+            </div>
+            {meta && meta.pages > 1 && (
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <button type="button" className="secondary-btn px-2 py-1.5 text-[10px]" disabled={meta.page <= 1 || listLoading} onClick={() => setPage((value) => Math.max(1, value - 1))} aria-label="Previous page">
+                  <ChevronLeft size={12} />
+                </button>
+                <span className="text-[10px] font-bold text-slate-500">Page {meta.page} of {meta.pages}</span>
+                <button type="button" className="secondary-btn px-2 py-1.5 text-[10px]" disabled={meta.page >= meta.pages || listLoading} onClick={() => setPage((value) => value + 1)} aria-label="Next page">
+                  <ChevronRight size={12} />
+                </button>
+              </div>
+            )}
+          </aside>
+
+          <main className="min-w-0 space-y-4">
+            <section className="panel">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-extrabold text-slate-600">
+                      {String(selectedNumber).padStart(2, '0')} / {meta?.total_problems ?? 100}
+                    </span>
+                    <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[9px] font-extrabold text-indigo-700">{shownDetail.topic}</span>
+                    <span className={`rounded-lg px-2 py-1 text-[9px] font-extrabold ${difficultyTone(shownDetail.difficulty)}`}>{shownDetail.difficulty}</span>
+                    {isSolved && <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[9px] font-extrabold text-emerald-700"><CheckCircle2 size={11} /> Solved</span>}
+                    {detailLoading && <span className="text-[9px] text-slate-400" role="status">Refreshing details…</span>}
+                  </div>
+                  <h3 className="mt-3 font-display text-xl font-extrabold text-slate-900">{shownDetail.title}</h3>
+                  <p className="mt-2 whitespace-pre-line text-xs leading-5 text-slate-600">{shownDetail.prompt}</p>
+                  {(shownDetail.attempts > 0 || shownDetail.accepted > 0) && (
+                    <p className="mt-2 text-[10px] text-slate-500">
+                      {shownDetail.attempts} server attempt{shownDetail.attempts === 1 ? '' : 's'} · {shownDetail.accepted} accepted
+                    </p>
+                  )}
+                  {detailError && <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] text-amber-800" role="alert">{detailError} Showing offline details.</p>}
+                </div>
                 <button
                   type="button"
-                  key={problem.id}
-                  aria-current={isSelected ? 'true' : undefined}
-                  onClick={() => selectProblem(problem)}
-                  className={`flex w-full items-start gap-2 rounded-xl border p-2.5 text-left transition ${isSelected ? 'border-indigo-200 bg-indigo-50' : 'border-transparent hover:border-slate-200 hover:bg-slate-50'}`}
+                  className="secondary-btn"
+                  onClick={toggleHints}
+                  aria-expanded={hintsOpen}
+                  aria-controls="coding-lab-hints"
                 >
-                  <span className={`mt-0.5 grid h-5 w-5 flex-none place-items-center rounded-md text-[9px] font-extrabold ${isSolved ? 'bg-emerald-100 text-emerald-700' : isSelected ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>
-                    {isSolved ? <Check size={12} /> : String(CODING_LAB_PROBLEMS.indexOf(problem) + 1).padStart(2, '0')}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-extrabold text-slate-800">{problem.title}</span>
-                    <span className="mt-1 flex items-center justify-between gap-1">
-                      <span className="truncate text-[9px] text-slate-500">{problem.topic}</span>
-                      <span className={`text-[9px] font-bold ${problem.difficulty === 'Easy' ? 'text-emerald-600' : problem.difficulty === 'Medium' ? 'text-amber-600' : 'text-rose-600'}`}>{problem.difficulty}</span>
-                    </span>
-                  </span>
+                  <Lightbulb size={14} /> {hintsOpen ? 'Hide hints' : 'Show hints'}
                 </button>
-              );
-            })}
-            {!filteredProblems.length && <div className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-xs text-slate-400">No problems match these filters.</div>}
-          </div>
-        </aside>
+              </div>
 
-        <main className="min-w-0 space-y-4">
-          <section className="panel">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-extrabold text-slate-600">
-                    {String(CODING_LAB_PROBLEMS.indexOf(selectedProblem) + 1).padStart(2, '0')} / 100
-                  </span>
-                  <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[9px] font-extrabold text-indigo-700">{selectedProblem.topic}</span>
-                  <span className={`rounded-lg px-2 py-1 text-[9px] font-extrabold ${selectedProblem.difficulty === 'Easy' ? 'bg-emerald-50 text-emerald-700' : selectedProblem.difficulty === 'Medium' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{selectedProblem.difficulty}</span>
-                  {solvedIds.includes(selectedProblem.id) && <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[9px] font-extrabold text-emerald-700"><CheckCircle2 size={11} /> Solved</span>}
-                </div>
-                <h3 className="mt-3 font-display text-xl font-extrabold text-slate-900">{selectedProblem.title}</h3>
-                <p className="mt-2 whitespace-pre-line text-xs leading-5 text-slate-600">{selectedProblem.prompt}</p>
-              </div>
-              <button type="button" className="secondary-btn" onClick={() => setShowHint((value) => !value)} aria-expanded={showHint}>
-                <Lightbulb size={14} /> {showHint ? 'Hide hint' : 'Show hint'}
-              </button>
-            </div>
-            <div className="mt-4 grid gap-3 lg:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">Examples</div>
-                <div className="mt-2 space-y-2">
-                  {selectedProblem.tests.slice(0, 2).map((testCase, index) => (
-                    <div className="rounded-lg bg-white p-2.5" key={`${selectedProblem.id}-example-${index}`}>
-                      <div className="text-[9px] font-bold text-slate-500">Example {index + 1}</div>
-                      <pre className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-700">Input: {formatValue(testCase.args)}{'\n'}Output: {formatValue(testCase.expected)}</pre>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
-                <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-indigo-800"><BookOpen size={13} /> A useful routine</div>
-                <ol className="mt-2 list-inside list-decimal space-y-1.5 text-[10px] leading-4 text-slate-600">
-                  <li>Check empty input, duplicates, and boundary values.</li>
-                  <li>Choose a data structure that matches the operations.</li>
-                  <li>Explain why the approach covers every valid case.</li>
-                  <li>Estimate time and extra-space costs before optimizing.</li>
-                </ol>
-                {showHint && <p className="mt-3 rounded-lg border border-indigo-100 bg-white p-2.5 text-[10px] leading-4 text-indigo-900"><b>Hint:</b> {selectedProblem.hint}</p>}
-              </div>
-            </div>
-          </section>
-
-          <section className="panel overflow-hidden p-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <Terminal size={15} className="text-indigo-600" />
-                <span className="text-xs font-extrabold text-slate-800">Solution editor</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Programming language">
-                  {(['JavaScript', 'Python'] as const).map((option) => (
-                    <button
-                      type="button"
-                      key={option}
-                      aria-pressed={language === option}
-                      className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold ${language === option ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                      onClick={() => { setLanguage(option); setResult(null); setRuntimeError(''); }}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-                <button type="button" className="secondary-btn px-2.5 py-2" onClick={() => { updateCode(starterCode(selectedProblem, language)); setResult(null); setRuntimeError(''); }}>
-                  <RotateCcw size={12} /> Reset
-                </button>
-              </div>
-            </div>
-            <label className="sr-only" htmlFor="coding-lab-editor">Write your {language} solution</label>
-            <textarea
-              id="coding-lab-editor"
-              ref={editorRef}
-              aria-describedby="coding-lab-paste-note"
-              className="block min-h-[330px] w-full resize-y border-0 bg-slate-950 px-4 py-4 font-mono text-[12px] leading-6 text-slate-100 outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-inset focus:ring-indigo-400"
-              spellCheck={false}
-              maxLength={30000}
-              value={code}
-              onChange={(event) => updateCode(event.target.value)}
-              onKeyDown={indentAtCursor}
-              onPaste={(event) => {
-                event.preventDefault();
-                notify('Paste is disabled in this practice editor. Type your solution to build the habit.');
-              }}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
-              <p id="coding-lab-paste-note" className="max-w-2xl text-[9px] leading-4 text-slate-500">
-                <CircleHelp size={12} className="mr-1 inline-block align-[-2px]" />
-                Paste is discouraged in this editor; this is only a learning aid, not a security control. Code runs on this device and is not submitted to the app server.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="secondary-btn" disabled={!!busy} onClick={() => run('run')}>
-                  <Play size={13} /> {busy === 'run' ? 'Running…' : 'Run examples'}
-                </button>
-                <button type="button" className="primary-btn" disabled={!!busy} onClick={() => run('submit')}>
-                  <Send size={13} /> {busy === 'submit' ? 'Checking…' : 'Submit'}
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {(busy || runtimeError || result) && (
-            <section className="panel" aria-live="polite">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-display text-sm font-extrabold">
-                  <Code2 size={15} className="text-indigo-600" />
-                  {busy ? 'Running your code…' : runtimeError ? 'Execution stopped' : result?.submitted ? 'Submission results' : 'Run results'}
-                </h3>
-                {result && <span className={`rounded-lg px-2 py-1 text-[10px] font-extrabold ${result.outcomes.every((outcome) => outcome.passed) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                  {result.outcomes.filter((outcome) => outcome.passed).length} / {result.outcomes.length} tests passed
-                </span>}
-              </div>
-              {busy && language === 'Python' && <p className="mt-2 text-[10px] text-slate-500">The first Python run downloads the open-source runtime from jsDelivr; later runs reuse it.</p>}
-              {runtimeError && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-5 text-rose-800">{runtimeError}</p>}
-              {result && result.outcomes.length > 0 && (
-                <div className="mt-3 space-y-2">
-                  {result.outcomes.map((outcome, index) => (
-                    <article key={`${selectedProblem.id}-result-${index}`} className={`rounded-xl border p-3 ${outcome.passed ? 'border-emerald-200 bg-emerald-50/50' : 'border-rose-200 bg-rose-50/50'}`}>
-                      <div className={`flex items-center gap-2 text-[10px] font-extrabold ${outcome.passed ? 'text-emerald-800' : 'text-rose-800'}`}>
-                        {outcome.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
-                        Test {index + 1} · {outcome.passed ? 'Passed' : 'Failed'}
+              <div className="mt-4 grid gap-3 lg:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">Examples</div>
+                  <div className="mt-2 space-y-2">
+                    {(shownDetail.examples || seedProblem.tests.slice(0, 2)).map((testCase, index) => (
+                      <div className="rounded-lg bg-white p-2.5" key={`${seedProblem.id}-example-${index}`}>
+                        <div className="text-[9px] font-bold text-slate-500">Example {index + 1}</div>
+                        <pre className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-700">
+                          Input: {formatValue(testCase.args)}{'\n'}Output: {formatValue(testCase.expected)}
+                        </pre>
                       </div>
-                      {!outcome.passed && <pre className="mt-2 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-700">Input: {formatValue(outcome.args)}{'\n'}Expected: {formatValue(outcome.expected)}{'\n'}Received: {formatValue(outcome.actual)}</pre>}
-                    </article>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              )}
-              {result?.submitted && result.outcomes.length > 0 && result.outcomes.every((outcome) => outcome.passed) && (
-                <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-extrabold text-emerald-800">
-                  <CheckCircle2 size={15} /> Accepted — all local practice tests passed.
+
+                <div id="coding-lab-hints" className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-indigo-800">
+                      <Lightbulb size={13} /> Progressive hints
+                    </div>
+                    <span className="text-[9px] font-bold text-indigo-600">{revealedHints.length}/{hintTotal} revealed</span>
+                  </div>
+                  {!hintsOpen && revealedHints.length === 0 && (
+                    <p className="mt-2 text-[10px] leading-4 text-slate-600">
+                      Reveal hints one at a time when you need a nudge. Try the problem first to get the most from each hint.
+                    </p>
+                  )}
+                  {hintsOpen && (
+                    <div className="mt-2 space-y-2">
+                      {revealedHints.map((hint, index) => (
+                        <p key={`${seedProblem.id}-hint-${index}`} className="rounded-lg border border-indigo-100 bg-white p-2.5 text-[10px] leading-4 text-slate-700">
+                          <b className="text-indigo-800">Hint {index + 1}:</b> {hint}
+                        </p>
+                      ))}
+                      {hintError && <p className="text-[10px] text-amber-800" role="alert">{hintError}</p>}
+                      {revealedHints.length < hintTotal ? (
+                        <button type="button" className="secondary-btn bg-white px-2.5 py-1.5 text-[10px]" onClick={() => void revealNextHint()} disabled={hintLoading}>
+                          <Lightbulb size={12} /> {hintLoading ? 'Loading hint…' : `Reveal hint ${revealedHints.length + 1}`}
+                        </button>
+                      ) : (
+                        <p className="text-[10px] font-bold text-indigo-800">All {hintTotal} hints revealed. You can hide this panel and return to the problem.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
+
+              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                    <BookOpen size={13} /> Approach &amp; supporting details
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="pill pill-gray">Time: {shownDetail.details.time_complexity || '—'}</span>
+                    <span className="pill pill-gray">Space: {shownDetail.details.space_complexity || '—'}</span>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] leading-5 text-slate-600">{shownDetail.details.approach}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(shownDetail.details.tags || []).map((tag) => <span key={tag} className="pill pill-blue">{tag}</span>)}
+                </div>
+                <div className="mt-3 grid gap-2 text-[10px] text-slate-600 sm:grid-cols-2">
+                  <details className="rounded-lg border border-slate-100 bg-slate-50 p-2.5" open>
+                    <summary className="cursor-pointer font-extrabold text-slate-700">Constraints ({shownDetail.details.constraints.length})</summary>
+                    <ul className="mt-2 list-inside list-disc space-y-1 leading-4">
+                      {shownDetail.details.constraints.map((item, index) => <li key={index}>{item}</li>)}
+                    </ul>
+                  </details>
+                  <details className="rounded-lg border border-slate-100 bg-slate-50 p-2.5" open>
+                    <summary className="cursor-pointer font-extrabold text-slate-700">Edge cases ({shownDetail.details.edge_cases.length})</summary>
+                    <ul className="mt-2 list-inside list-disc space-y-1 leading-4">
+                      {shownDetail.details.edge_cases.map((item, index) => <li key={index}>{item}</li>)}
+                    </ul>
+                  </details>
+                </div>
+              </div>
             </section>
-          )}
-        </main>
-      </div>
+
+            <section className="panel overflow-hidden p-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <Terminal size={15} className="text-indigo-600" />
+                  <span className="text-xs font-extrabold text-slate-800">Solution editor</span>
+                  <span className="text-[9px] text-slate-400">{shownDetail.function_name}({shownDetail.parameters})</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Programming language">
+                    {(['JavaScript', 'Python'] as const).map((option) => (
+                      <button
+                        type="button"
+                        key={option}
+                        aria-pressed={language === option}
+                        className={`rounded-md px-2.5 py-1.5 text-[10px] font-extrabold ${language === option ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                        onClick={() => changeLanguage(option)}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="secondary-btn px-2.5 py-2" onClick={resetEditor} disabled={!!busy}>
+                    <RotateCcw size={12} /> Reset
+                  </button>
+                </div>
+              </div>
+              <label className="sr-only" htmlFor="coding-lab-editor">Write your {language} solution</label>
+              <textarea
+                id="coding-lab-editor"
+                ref={editorRef}
+                aria-describedby="coding-lab-paste-note"
+                className="block min-h-[330px] w-full resize-y border-0 bg-slate-950 px-4 py-4 font-mono text-[12px] leading-6 text-slate-100 outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-inset focus:ring-indigo-400"
+                spellCheck={false}
+                maxLength={20000}
+                value={code}
+                onChange={(event) => updateCode(event.target.value)}
+                onKeyDown={indentAtCursor}
+                onPaste={(event) => {
+                  event.preventDefault();
+                  notify('Paste is discouraged in this practice editor. Type your solution to build the habit.');
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3">
+                <p id="coding-lab-paste-note" className="max-w-2xl text-[9px] leading-4 text-slate-500">
+                  <CircleHelp size={12} className="mr-1 inline-block align-[-2px]" />
+                  {language === 'Python'
+                    ? 'Python run and submit use the server sandbox when available, with an in-browser Pyodide fallback. Submit runs hidden tests; hidden inputs and outputs are never returned or saved.'
+                    : 'JavaScript runs only in a disposable browser worker on this device and is not submitted to the server.'}
+                  {' '}Paste is discouraged as a learning aid, not a security control.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {busy && (
+                    <button type="button" className="secondary-btn" onClick={cancelRun}>
+                      Cancel
+                    </button>
+                  )}
+                  <button type="button" className="secondary-btn" disabled={!!busy} onClick={() => void run('run')}>
+                    <Play size={13} /> {busy === 'run' ? 'Running…' : 'Run examples'}
+                  </button>
+                  <button type="button" className="primary-btn" disabled={!!busy} onClick={() => void run('submit')}>
+                    <Send size={13} /> {busy === 'submit' ? 'Submitting…' : 'Submit'}
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {(busy || runtimeError || result) && (
+              <section className="panel" aria-live="polite" aria-busy={!!busy}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 font-display text-sm font-extrabold">
+                    <Code2 size={15} className="text-indigo-600" />
+                    {busy ? (busy === 'run' ? 'Running your code…' : 'Submitting your solution…') : runtimeError ? 'Execution stopped' : result?.mode === 'submit' ? 'Submission results' : 'Run results'}
+                  </h3>
+                  {result && !runtimeError && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-lg border px-2 py-1 text-[10px] font-extrabold ${statusTone(result.status)}`}>
+                        {statusLabel(result.status)}
+                      </span>
+                      <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">
+                        {result.passed} / {result.total} tests passed
+                      </span>
+                      {typeof result.runtime_ms === 'number' && result.runtime_ms > 0 && (
+                        <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-extrabold text-slate-600">{result.runtime_ms} ms</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {busy && language === 'Python' && (
+                  <p className="mt-2 text-[10px] text-slate-500">
+                    {serverOffline
+                      ? 'Running in the in-browser Pyodide fallback; the first load can take a few seconds.'
+                      : 'Sending your code to the server sandbox. The first local fallback run may download Python in the background.'}
+                  </p>
+                )}
+                {runtimeError && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-5 text-rose-800" role="alert">{runtimeError}</p>}
+                {result && (
+                  <>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                      <span className={`pill ${result.source === 'server' ? 'pill-green' : 'pill-blue'}`}>
+                        {result.source === 'server' ? 'Server sandbox' : language === 'JavaScript' ? 'Browser worker' : 'Local fallback'}
+                      </span>
+                      {result.notice && <span>{result.notice}</span>}
+                      {result.submissionId && <span className="font-mono text-[9px] text-slate-400">Submission {result.submissionId.slice(0, 8)}</span>}
+                    </div>
+                    {result.detail && result.status !== 'accepted' && (
+                      <p className="mt-3 whitespace-pre-wrap rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-5 text-amber-900" role="status">{result.detail}</p>
+                    )}
+                    {result.outcomes.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {result.outcomes.map((outcome, index) => (
+                          <article key={`${seedProblem.id}-result-${index}`} className={`rounded-xl border p-3 ${outcome.passed ? 'border-emerald-200 bg-emerald-50/50' : 'border-rose-200 bg-rose-50/50'}`}>
+                            <div className={`flex items-center gap-2 text-[10px] font-extrabold ${outcome.passed ? 'text-emerald-800' : 'text-rose-800'}`}>
+                              {outcome.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                              {outcome.hidden ? `Hidden test ${(outcome.index ?? index) + 1}` : `Test ${(outcome.index ?? index) + 1}`} · {outcome.passed ? 'Passed' : 'Failed'}
+                            </div>
+                            {outcome.error && <p className="mt-1 whitespace-pre-wrap text-[10px] text-rose-700">{outcome.error}</p>}
+                            {outcome.hidden && !outcome.error && !outcome.passed && (
+                              <p className="mt-1 text-[10px] text-rose-700">Hidden test inputs and expected output are not shown.</p>
+                            )}
+                            {!outcome.hidden && !outcome.passed && (
+                              <pre className="mt-2 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-700">
+                                Input: {formatValue(outcome.args)}{'\n'}Expected: {formatValue(outcome.expected)}{'\n'}Received: {formatValue(outcome.actual)}
+                              </pre>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                    {result.mode === 'submit' && result.status === 'accepted' && (
+                      <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-extrabold text-emerald-800">
+                        <CheckCircle2 size={15} />
+                        {result.source === 'server'
+                          ? 'Accepted — all server-side tests passed and saved to your history.'
+                          : `Accepted — all local practice tests passed. ${language === 'JavaScript' ? 'JavaScript practice stays on this device.' : 'Progress is saved on this browser.'}`}
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
+          </main>
+        </div>
+      )}
     </div>
   );
 }
