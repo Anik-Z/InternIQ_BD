@@ -12,7 +12,7 @@ import io
 import re
 import zipfile
 from datetime import datetime, timezone
-from xml.etree import ElementTree as ET
+from defusedxml import ElementTree as ET
 
 # Canonical skill name -> accepted variants (all compared lower-cased).
 ALIASES = {
