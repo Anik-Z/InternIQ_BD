@@ -41,7 +41,8 @@ class AIProvider:
         payload={"model":self.model,"temperature":0.2,"max_tokens":max_tokens,"messages":[{"role":"system","content":system},{"role":"user","content":user}]}
         req=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Authorization":f"Bearer {self.key}","Content-Type":"application/json"},method="POST")
         try:
-            with urllib.request.urlopen(req,timeout=self.timeout) as res:
+            # URL scheme restricted to HTTPS or localhost above.
+            with urllib.request.urlopen(req,timeout=self.timeout) as res:  # nosec B310
                 data=json.loads(res.read(2_000_000).decode())
             return str(data["choices"][0]["message"]["content"]).strip()
         except (urllib.error.URLError, KeyError, ValueError, IndexError, TimeoutError) as exc:
