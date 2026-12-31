@@ -620,3 +620,10 @@ class MessageThreadUpdateIn(BaseModel):
 
 class AutomationRunIn(BaseModel):
     run_type: str = Field(default="all", pattern="^(all|interview_reminders|application_reminders)$")
+
+
+# --- Phase 13: Coding Practice Lab ---
+
+class CodingLabCodeIn(BaseModel):
+    language: str = Field(default="python", pattern="^(python|javascript)$")
+    code: str = Field(min_length=1, max_length=20000)
