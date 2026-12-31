@@ -6,8 +6,10 @@ from .database import get_db
 from .models import User
 
 APP_ENV = os.getenv("APP_ENV", "development").lower()
-_raw_secret = os.getenv("JWT_SECRET", "local-development-secret-change-me")
-if APP_ENV in {"production", "prod"} and (len(_raw_secret) < 48 or _raw_secret == "local-development-secret-change-me"):
+# Development-only fallback; production startup rejects this value and short secrets.
+DEV_JWT_SECRET = "local-development-secret-change-me"  # nosec B105
+_raw_secret = os.getenv("JWT_SECRET", DEV_JWT_SECRET)
+if APP_ENV in {"production", "prod"} and (len(_raw_secret) < 48 or _raw_secret == DEV_JWT_SECRET):
     raise RuntimeError("Production requires a unique JWT_SECRET of at least 48 characters")
 SECRET = _raw_secret.encode()
 TOKEN_MINUTES = max(5, min(int(os.getenv("ACCESS_TOKEN_MINUTES", "60")), 1440))
