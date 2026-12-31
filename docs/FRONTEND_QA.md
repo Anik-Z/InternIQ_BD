@@ -37,3 +37,17 @@ Do not treat this QA pass as a production security or accessibility audit.
 - Public server-rendered routes `/internships`, `/internships/[id]`, `/companies`, `/companies/[id]` and `/guides` provide indexable content.
 - `robots.txt`, `sitemap.xml`, `manifest.webmanifest` and `llms.txt` are exposed by Next.js route/static handling.
 - TypeScript transpilation syntax checks passed for all touched TS/TSX files. Full Next.js typecheck/build remains unverified because `node_modules` is not installed in this environment.
+
+## Phase 13 coding lab QA
+
+- `npm run typecheck` and `npm run build` pass for the rebuilt coding lab
+  (`CodingLab.tsx`, `CodingLabProgress.tsx`, `codingLabClient.ts`) and
+  assessment-centre reliability changes.
+- Verified by code review/typecheck: abortable catalog/detail/hint/progress
+  requests, timeout/error/retry states, server-backed Python run/submit,
+  local JS/Pyodide fallback, cached drafts/solved state, progress and paginated
+  submission history with owned detail, inline assessment load retry, local
+  per-attempt draft restore and `beforeunload` warning.
+- Not performed in a browser in this pass: live click-through with a running API,
+  Pyodide CDN download/execution, worker cancellation and shared-device storage
+  checks. These remain manual QA before release.
