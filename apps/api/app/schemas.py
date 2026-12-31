@@ -386,6 +386,7 @@ class LearningResourceIn(BaseModel):
     source_url: str = Field(default="", max_length=700)
     description: str = Field(default="", max_length=10000)
     skills: list[str] = Field(default_factory=list, max_length=30)
+    target_roles: list[str] = Field(default_factory=list, max_length=20)
 
 
 class LearningResourceUpdateIn(BaseModel):
@@ -396,6 +397,7 @@ class LearningResourceUpdateIn(BaseModel):
     source_url: Optional[str] = Field(default=None, max_length=700)
     description: Optional[str] = Field(default=None, max_length=10000)
     skills: Optional[list[str]] = Field(default=None, max_length=30)
+    target_roles: Optional[list[str]] = Field(default=None, max_length=20)
 
 
 class LearningResourceApprovalIn(BaseModel):
