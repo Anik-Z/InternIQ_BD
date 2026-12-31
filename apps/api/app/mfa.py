@@ -139,7 +139,8 @@ def disable_mfa(user: User, db: Session) -> None:
     if not user.mfa_secret:
         raise HTTPException(409, "MFA not enrolled")
     user.mfa_secret.enabled = False
-    user.mfa_secret.secret_hash = ""
+    # Clearing the stored hash when MFA is disabled; this is not a credential.
+    user.mfa_secret.secret_hash = ""  # nosec B105
     user.mfa_secret.enrolled_at = None
     db.commit()
 
