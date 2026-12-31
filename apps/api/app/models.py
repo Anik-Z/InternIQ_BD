@@ -274,6 +274,7 @@ class Resource(Base):
     source_url: Mapped[str] = mapped_column(String(700), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[list] = mapped_column(JSON, default=list)
+    target_roles: Mapped[list] = mapped_column(JSON, default=list)
     is_approved: Mapped[bool] = mapped_column(Boolean, default=False)
     reviewed_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
