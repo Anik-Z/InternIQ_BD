@@ -14,6 +14,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 log = logging.getLogger("interniq.whatsapp")
 
@@ -73,6 +74,8 @@ def send_whatsapp(to: str, body: str) -> tuple[bool, str, str]:
     if delivery_mode() == "dev_log":
         log.info("Dev-mode WhatsApp (not sent): to=%s\n%s", to, text)
         return True, "", ""
+    if urlparse(GRAPH_BASE).scheme.lower() != "https" or not urlparse(GRAPH_BASE).hostname:
+        return False, "", "WHATSAPP_GRAPH_BASE must be an HTTPS URL"
     url = f"{GRAPH_BASE}/{API_VERSION}/{PHONE_NUMBER_ID}/messages"
     payload = json.dumps({
         "messaging_product": "whatsapp",
@@ -86,7 +89,8 @@ def send_whatsapp(to: str, body: str) -> tuple[bool, str, str]:
         "Content-Type": "application/json",
     })
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        # GRAPH_BASE was validated as HTTPS above.
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             raw = response.read().decode("utf-8", "replace")
         provider_id = ""
         try:
