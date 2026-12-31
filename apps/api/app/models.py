@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, Text, DateTime, Boolean, ForeignKey, Integer, Numeric, JSON, UniqueConstraint
+from sqlalchemy import String, Text, DateTime, Boolean, ForeignKey, Integer, Numeric, JSON, UniqueConstraint, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -692,4 +692,27 @@ class AutomationRun(Base):
     sent: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[int] = mapped_column(Integer, default=0)
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+# --- Phase 13: Coding Practice Lab ---
+
+class CodingLabSubmission(Base):
+    """Server-persisted Python coding-lab submission (sanitized results only)."""
+    __tablename__ = "coding_lab_submissions"
+    __table_args__ = (
+        Index("ix_coding_lab_submissions_user_problem_created", "user_id", "problem_id", "created_at"),
+        Index("ix_coding_lab_submissions_user_status", "user_id", "status"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    problem_id: Mapped[str] = mapped_column(String(120), index=True)
+    language: Mapped[str] = mapped_column(String(20), default="python")
+    code: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="wrong_answer", index=True)
+    passed: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    runtime_ms: Mapped[int] = mapped_column(Integer, default=0)
+    error_category: Mapped[str] = mapped_column(String(80), default="")
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
