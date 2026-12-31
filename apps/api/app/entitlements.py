@@ -22,18 +22,21 @@ PLANS = {
         "ai_assistant_per_month": 10, "cv_analyses_per_month": 2,
         "premium_resources": False, "advanced_feedback": False,
         "recruiter_messages_per_month": 20, "whatsapp_notifications_per_month": 5,
+        "coding_submissions_per_month": 60,
     }},
     "plus": {"name": "Plus", "price_bdt": 199, "entitlements": {
         "ai_plans_per_month": 15, "mock_interviews_per_month": 12,
         "ai_assistant_per_month": 60, "cv_analyses_per_month": 10,
         "premium_resources": True, "advanced_feedback": True,
         "recruiter_messages_per_month": 150, "whatsapp_notifications_per_month": 60,
+        "coding_submissions_per_month": 400,
     }},
     "pro": {"name": "Pro", "price_bdt": 399, "entitlements": {
         "ai_plans_per_month": 60, "mock_interviews_per_month": 60,
         "ai_assistant_per_month": 250, "cv_analyses_per_month": 30,
         "premium_resources": True, "advanced_feedback": True,
         "recruiter_messages_per_month": 500, "whatsapp_notifications_per_month": 300,
+        "coding_submissions_per_month": 1500,
     }},
 }
 
@@ -44,6 +47,7 @@ FEATURE_LIMIT_KEYS = {
     "cv_analysis": "cv_analyses_per_month",
     "recruiter_message": "recruiter_messages_per_month",
     "whatsapp_notification": "whatsapp_notifications_per_month",
+    "coding_submission": "coding_submissions_per_month",
 }
 
 
