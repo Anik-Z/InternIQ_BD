@@ -6,7 +6,6 @@ import socket
 import ipaddress
 import urllib.request
 import urllib.error
-import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, File, HTTPException, Query, Request, Response, UploadFile
@@ -15,8 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, text
 from .database import Base, engine, get_db
-from .models import User, StudentProfile, Company, Internship, Application, PreparationPlan, MockInterview, SubscriptionPlan, UserSubscription, UsageRecord, InternshipSource, AdminAuditLog, AIKnowledgeDocument, AIUsageLog, CvUpload, InterviewSchedule, Notification, CareerRoadmap, StudyPlan, SkillAssessment, SkillProgress, Resource, Assessment, AssessmentQuestion, AssessmentAttempt, InterviewSession, University, UniversityStudentVerification, UniversityCareerService, CampusProgram, CampusProgramRegistration, NotificationPreference, NotificationDelivery, MessageThread, Message, AutomationRun
-from .schemas import RegisterIn, LoginIn, ProfileUpdate, CompanyIn, CompanyUpdateIn, InternshipIn, InternshipUpdateIn, ApplicationIn, PlanIn, InterviewStartIn, InterviewSubmitIn, InternshipSourceIn, AccountStatusIn, ListingStatusIn, VerificationIn, ApplicationUpdateIn, SourceUpdateIn, SubscriptionAssignIn, AIChatIn, CVAnalyzeIn, AIKnowledgeIn, RecruiterRegisterIn, RecruiterListingIn, RecruiterListingUpdateIn, RecruiterApplicationStatusIn, VerifyEmailIn, ResendVerificationIn, ForgotPasswordIn, ResetPasswordIn, RefreshTokenIn, MfaVerifyIn, MfaDisableIn, CvSkillGapInV2, ShortlistIn, BulkShortlistIn, InterviewScheduleIn, InterviewUpdateIn, InterviewRespondIn, MatchRecomputeIn, CareerRoadmapIn, CareerRoadmapUpdateIn, CareerSkillGapIn, StudyPlanIn, StudyTaskUpdateIn, StudyPlanUpdateIn, SkillAssessmentIn, SkillAssessmentSubmitIn, LearningResourceIn, LearningResourceUpdateIn, LearningResourceApprovalIn, MilestoneProgressIn, AssessmentIn, AssessmentUpdateIn, AssessmentSubmitIn, AIInterviewStartIn, AIInterviewAnswerIn, UniversityRegisterIn, AdminUniversityVerificationIn, AdminUniversityCreateIn, StudentUniversityVerificationIn, UniversityVerificationDecisionIn, UniversityCareerServiceIn, UniversityCareerServiceUpdateIn, UniversityListingIn, UniversityListingUpdateIn, CampusProgramIn, CampusProgramUpdateIn, NotificationPreferenceUpdateIn, MessageThreadCreateIn, MessageCreateIn, MessageThreadUpdateIn, AutomationRunIn
+from .models import User, StudentProfile, Company, Internship, Application, PreparationPlan, MockInterview, SubscriptionPlan, UserSubscription, UsageRecord, InternshipSource, AdminAuditLog, AIKnowledgeDocument, AIUsageLog, CvUpload, InterviewSchedule, Notification, CareerRoadmap, StudyPlan, SkillAssessment, SkillProgress, Resource, Assessment, AssessmentQuestion, AssessmentAttempt, InterviewSession, University, UniversityStudentVerification, UniversityCareerService, CampusProgram, CampusProgramRegistration, NotificationPreference, NotificationDelivery, MessageThread, Message, AutomationRun, CodingLabSubmission
+from .schemas import RegisterIn, LoginIn, ProfileUpdate, CompanyIn, CompanyUpdateIn, InternshipIn, InternshipUpdateIn, ApplicationIn, PlanIn, InterviewStartIn, InterviewSubmitIn, InternshipSourceIn, AccountStatusIn, ListingStatusIn, VerificationIn, ApplicationUpdateIn, SourceUpdateIn, SubscriptionAssignIn, AIChatIn, CVAnalyzeIn, AIKnowledgeIn, RecruiterRegisterIn, RecruiterListingIn, RecruiterListingUpdateIn, RecruiterApplicationStatusIn, VerifyEmailIn, ResendVerificationIn, ForgotPasswordIn, ResetPasswordIn, RefreshTokenIn, MfaVerifyIn, MfaDisableIn, CvSkillGapInV2, ShortlistIn, BulkShortlistIn, InterviewScheduleIn, InterviewUpdateIn, InterviewRespondIn, MatchRecomputeIn, CareerRoadmapIn, CareerRoadmapUpdateIn, CareerSkillGapIn, StudyPlanIn, StudyTaskUpdateIn, StudyPlanUpdateIn, SkillAssessmentIn, SkillAssessmentSubmitIn, LearningResourceIn, LearningResourceUpdateIn, LearningResourceApprovalIn, MilestoneProgressIn, AssessmentIn, AssessmentUpdateIn, AssessmentSubmitIn, AIInterviewStartIn, AIInterviewAnswerIn, UniversityRegisterIn, AdminUniversityVerificationIn, AdminUniversityCreateIn, StudentUniversityVerificationIn, UniversityVerificationDecisionIn, UniversityCareerServiceIn, UniversityCareerServiceUpdateIn, UniversityListingIn, UniversityListingUpdateIn, CampusProgramIn, CampusProgramUpdateIn, NotificationPreferenceUpdateIn, MessageThreadCreateIn, MessageCreateIn, MessageThreadUpdateIn, AutomationRunIn, CodingLabCodeIn
 from .entitlements import PLANS, check_entitlement
 from .security import hash_password, verify_password, create_token, current_user, admin_user
 from . import email as email_service
@@ -40,6 +39,15 @@ from .assessment_service import (
     public_questions as platform_public_questions,
     validate_questions as validate_platform_questions,
 )
+from .code_runner import code_execution_enabled, run_python_tests
+from .coding_lab_service import (
+    DIFFICULTY_ORDER, catalog, catalog_by_id, filter_problems, get_problem,
+    hint_at, problem_detail, problem_summary, runner_status,
+    sanitized_submission_results, topics as coding_topics,
+)
+
+# OAuth token-type response label, not a credential.
+TOKEN_TYPE_BEARER = "bearer"  # nosec B105
 
 app = FastAPI(title="InternIQ BD API", version="0.2.0", description="Internship intelligence and preparation platform for Bangladesh")
 origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if item.strip()]
@@ -326,7 +334,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
         email_service.send_verification_email(user, db)
     except Exception:
         db.rollback()  # verification mail must never break registration
-    return {"access_token":create_token(user.id), "refresh_token":refresh_token, "token_type":"bearer", "user":user_dict(user)}
+    return {"access_token":create_token(user.id), "refresh_token":refresh_token, "token_type":TOKEN_TYPE_BEARER, "user":user_dict(user)}
 
 @app.post("/api/v1/auth/login")
 def login(payload: LoginIn, db: Session = Depends(get_db)):
@@ -334,13 +342,13 @@ def login(payload: LoginIn, db: Session = Depends(get_db)):
     if not user or not verify_password(payload.password, user.password_hash): raise HTTPException(401, "Incorrect email or password")
     if not user.is_active: raise HTTPException(403, "This account has been suspended. Contact support.")
     refresh_token = issue_refresh_token(db, user); db.commit()
-    return {"access_token":create_token(user.id), "refresh_token":refresh_token, "token_type":"bearer", "user":user_dict(user)}
+    return {"access_token":create_token(user.id), "refresh_token":refresh_token, "token_type":TOKEN_TYPE_BEARER, "user":user_dict(user)}
 
 @app.post("/api/v1/auth/refresh")
 @app.post("/auth/refresh")
 def refresh_tokens(payload: RefreshTokenIn, db: Session = Depends(get_db)):
     user, new_refresh = rotate_refresh_token(db, payload.refresh_token)
-    return {"access_token":create_token(user.id), "refresh_token":new_refresh, "token_type":"bearer"}
+    return {"access_token":create_token(user.id), "refresh_token":new_refresh, "token_type":TOKEN_TYPE_BEARER}
 
 @app.post("/api/v1/auth/revoke-sessions")
 @app.post("/auth/revoke-sessions")
@@ -856,7 +864,7 @@ def recruiter_register(payload: RecruiterRegisterIn, db: Session = Depends(get_d
     db.add(company); db.flush()
     refresh_token = issue_refresh_token(db, user)
     db.commit(); db.refresh(user)
-    return {"access_token": create_token(user.id), "refresh_token":refresh_token, "token_type":"bearer", "user":user_dict(user), "company_status":"pending_review"}
+    return {"access_token": create_token(user.id), "refresh_token":refresh_token, "token_type":TOKEN_TYPE_BEARER, "user":user_dict(user), "company_status":"pending_review"}
 
 def recruiter_company(user: User, db: Session):
     if user.role != "recruiter": raise HTTPException(403, "Recruiter account required")
@@ -3502,7 +3510,7 @@ def university_register(payload: UniversityRegisterIn, db: Session = Depends(get
     db.commit(); db.refresh(user); db.refresh(university)
     return {
         "access_token": create_token(user.id), "refresh_token": refresh_token,
-        "token_type": "bearer", "user": user_dict(user),
+        "token_type": TOKEN_TYPE_BEARER, "user": user_dict(user),
         "university": university_dict(university), "university_status": "pending_review",
     }
 
@@ -4062,3 +4070,375 @@ def campus_program_cancel(program_id: str, user: User = Depends(current_user), d
     registration.updated_at = datetime.now(timezone.utc)
     db.commit()
     return {"cancelled": True, "program_id": program_id, "registration_id": registration.id}
+
+
+# ============================ Phase 13: Coding Practice Lab ============================
+
+CODING_RUN_LIMITER = RateLimiter(
+    limit=int(os.getenv("RATE_LIMIT_CODING_RUN_PER_MINUTE", "30")), window_seconds=60)
+CODING_SUBMIT_LIMITER = RateLimiter(
+    limit=int(os.getenv("RATE_LIMIT_CODING_SUBMIT_PER_MINUTE", "15")), window_seconds=60)
+
+
+def _check_coding_rate(limiter: RateLimiter, user: User, action: str) -> None:
+    allowed, retry_after = limiter.is_allowed(f"coding:{action}:{user.id}")
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "RATE_LIMITED",
+                "message": f"Too many coding {action} requests. Try again shortly.",
+                "retry_after_seconds": retry_after,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def _raise_coding_runner_capacity(status: str, result: dict) -> None:
+    """Surface runner saturation/capacity failures instead of hiding them as results."""
+    if status not in {"runner_busy", "runner_unavailable"}:
+        return
+    code = "CODE_RUNNER_BUSY" if status == "runner_busy" else "CODE_RUNNER_UNAVAILABLE"
+    raise HTTPException(
+        status_code=429 if status == "runner_busy" else 503,
+        detail={"code": code, "message": result.get("detail") or "Code runner is unavailable"},
+    )
+
+
+def _coding_solved_ids(db: Session, user_id: str) -> set[str]:
+    known = catalog_by_id()
+    rows = db.scalars(select(CodingLabSubmission.problem_id).where(
+        CodingLabSubmission.user_id == user_id,
+        CodingLabSubmission.status == "accepted").distinct()).all()
+    return {problem_id for problem_id in rows if problem_id in known}
+
+
+def _coding_submission_summary(submission: CodingLabSubmission) -> dict:
+    problem = get_problem(submission.problem_id)
+    return {
+        "id": submission.id,
+        "problem_id": submission.problem_id,
+        "problem_title": problem["title"] if problem else submission.problem_id,
+        "problem_number": problem["number"] if problem else None,
+        "topic": problem["topic"] if problem else "",
+        "difficulty": problem["difficulty"] if problem else "",
+        "language": submission.language,
+        "status": submission.status,
+        "passed": submission.passed,
+        "total": submission.total,
+        "runtime_ms": submission.runtime_ms,
+        "error_category": submission.error_category,
+        "created_at": _iso(submission.created_at),
+    }
+
+
+def _coding_problem_stats(db: Session, user_id: str, problem_ids: list[str]) -> tuple[dict[str, int], dict[str, int]]:
+    if not problem_ids:
+        return {}, {}
+    counts = dict(db.execute(select(
+        CodingLabSubmission.problem_id, func.count(CodingLabSubmission.id),
+    ).where(
+        CodingLabSubmission.user_id == user_id,
+        CodingLabSubmission.problem_id.in_(problem_ids),
+    ).group_by(CodingLabSubmission.problem_id)).all())
+    accepted = dict(db.execute(select(
+        CodingLabSubmission.problem_id, func.count(CodingLabSubmission.id),
+    ).where(
+        CodingLabSubmission.user_id == user_id,
+        CodingLabSubmission.problem_id.in_(problem_ids),
+        CodingLabSubmission.status == "accepted",
+    ).group_by(CodingLabSubmission.problem_id)).all())
+    return counts, accepted
+
+
+def _coding_progress_payload(db: Session, user: User, solved_ids: set[str]) -> dict:
+    total = len(catalog())
+    by_topic = []
+    for topic in coding_topics():
+        rows = [row for row in catalog() if row["topic"] == topic]
+        solved = sum(1 for row in rows if row["id"] in solved_ids)
+        by_topic.append({"topic": topic, "total": len(rows), "solved": solved})
+    by_difficulty = []
+    for level in DIFFICULTY_ORDER:
+        rows = [row for row in catalog() if row["difficulty"] == level]
+        solved = sum(1 for row in rows if row["id"] in solved_ids)
+        by_difficulty.append({"difficulty": level, "total": len(rows), "solved": solved})
+    attempts_total = db.scalar(select(func.count(CodingLabSubmission.id)).where(
+        CodingLabSubmission.user_id == user.id)) or 0
+    accepted_total = db.scalar(select(func.count(CodingLabSubmission.id)).where(
+        CodingLabSubmission.user_id == user.id,
+        CodingLabSubmission.status == "accepted")) or 0
+    plan_code = _user_plan_code(user)
+    limit = int(PLANS.get(plan_code, PLANS["free"])["entitlements"].get(
+        "coding_submissions_per_month", 0) or 0)
+    period = datetime.now(timezone.utc).strftime("%Y-%m")
+    usage = db.scalar(select(UsageRecord).where(
+        UsageRecord.user_id == user.id,
+        UsageRecord.feature == "coding_submission",
+        UsageRecord.period_key == period))
+    used = usage.count if usage else 0
+    recent = db.scalars(select(CodingLabSubmission).where(
+        CodingLabSubmission.user_id == user.id,
+    ).order_by(CodingLabSubmission.created_at.desc(), CodingLabSubmission.id.desc()).limit(5)).all()
+    return {
+        "total_problems": total,
+        "solved_count": len(solved_ids),
+        "solved_ids": sorted(solved_ids, key=lambda pid: catalog_by_id()[pid]["number"]),
+        "attempts_total": int(attempts_total),
+        "accepted_submissions": int(accepted_total),
+        "by_topic": by_topic,
+        "by_difficulty": by_difficulty,
+        "monthly_submissions": {
+            "plan_code": plan_code, "limit": limit, "used": used,
+            "remaining": max(0, limit - used),
+        },
+        "recent_submissions": [_coding_submission_summary(row) for row in recent],
+    }
+
+
+@app.get("/api/v1/coding-lab/problems")
+def coding_lab_problems(
+    search: str = Query(default="", max_length=120),
+    topic: str = Query(default="", max_length=60),
+    difficulty: str = Query(default="", max_length=20),
+    status: str = Query(default="", max_length=20),
+    page: int = Query(default=1, ge=1, le=10000),
+    page_size: int = Query(default=25, ge=1, le=50),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    status_key = status.strip().lower()
+    if status_key not in {"", "solved", "unsolved"}:
+        raise HTTPException(400, "status must be solved or unsolved")
+    difficulty_key = difficulty.strip()
+    if difficulty_key and difficulty_key.lower() not in {level.lower() for level in DIFFICULTY_ORDER}:
+        raise HTTPException(400, "difficulty must be Easy, Medium or Hard")
+    solved_ids = _coding_solved_ids(db, user.id)
+    filtered = filter_problems(
+        search=search, topic=topic, difficulty=difficulty_key,
+        status=status_key, solved_ids=solved_ids)
+    total = len(filtered)
+    pages = max(1, (total + page_size - 1) // page_size)
+    start = (page - 1) * page_size
+    page_rows = filtered[start:start + page_size]
+    ids = [row["id"] for row in page_rows]
+    counts, accepted = _coding_problem_stats(db, user.id, ids)
+    items = [
+        problem_summary(
+            row,
+            solved=row["id"] in solved_ids,
+            attempts=counts.get(row["id"], 0),
+            accepted=accepted.get(row["id"], 0),
+        )
+        for row in page_rows
+    ]
+    return {
+        "items": items,
+        "meta": {
+            "total": total, "page": page, "page_size": page_size, "pages": pages,
+            "total_problems": len(catalog()),
+            "solved_count": len(solved_ids),
+            "topics": list(coding_topics()),
+            "difficulties": list(DIFFICULTY_ORDER),
+        },
+    }
+
+
+@app.get("/api/v1/coding-lab/problems/{problem_id}")
+def coding_lab_problem_detail(
+    problem_id: str,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    row = get_problem(problem_id)
+    if not row:
+        raise HTTPException(404, "Coding problem not found")
+    counts, accepted = _coding_problem_stats(db, user.id, [problem_id])
+    last_status = db.scalar(select(CodingLabSubmission.status).where(
+        CodingLabSubmission.user_id == user.id,
+        CodingLabSubmission.problem_id == problem_id,
+    ).order_by(CodingLabSubmission.created_at.desc(), CodingLabSubmission.id.desc()).limit(1))
+    return problem_detail(
+        row,
+        solved=problem_id in _coding_solved_ids(db, user.id),
+        attempts=counts.get(problem_id, 0),
+        accepted=accepted.get(problem_id, 0),
+        last_status=last_status,
+    )
+
+
+@app.get("/api/v1/coding-lab/problems/{problem_id}/hints/{index}")
+def coding_lab_hint(
+    problem_id: str, index: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    row = get_problem(problem_id)
+    if not row:
+        raise HTTPException(404, "Coding problem not found")
+    if index < 0:
+        raise HTTPException(400, "Hint index must be non-negative")
+    hint = hint_at(row, index)
+    if hint is None:
+        raise HTTPException(404, "Hint not found")
+    return {
+        "problem_id": problem_id, "index": index,
+        "total": len(row.get("hints") or []), "hint": hint,
+    }
+
+
+@app.post("/api/v1/coding-lab/problems/{problem_id}/run")
+def coding_lab_run(
+    problem_id: str,
+    payload: CodingLabCodeIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    row = get_problem(problem_id)
+    if not row:
+        raise HTTPException(404, "Coding problem not found")
+    if payload.language != "python":
+        raise HTTPException(400, "JavaScript practice runs locally in your browser; the server runner supports Python only")
+    _check_coding_rate(CODING_RUN_LIMITER, user, "run")
+    examples = list(row.get("examples") or [])[:2]
+    result = run_python_tests(payload.code, row["function_name"], examples, include_actual=True)
+    status = runner_status(result)
+    _raise_coding_runner_capacity(status, result)
+    raw_results = result.get("results") if result.get("ok") else []
+    outcomes = []
+    if result.get("ok"):
+        for position, case in enumerate(examples):
+            item = raw_results[position] if position < len(raw_results) and isinstance(raw_results[position], dict) else {}
+            outcomes.append({
+                "index": position,
+                "args": case.get("args", []),
+                "expected": case.get("expected"),
+                "actual": item.get("actual"),
+                "passed": bool(item.get("passed")),
+                "error": str(item.get("error"))[:60] if item.get("error") else None,
+            })
+    return {
+        "problem_id": problem_id, "language": "python",
+        "enabled": bool(result.get("enabled")),
+        "evaluated": bool(result.get("enabled") and result.get("ok")),
+        "status": status,
+        "passed": int(result.get("passed") or 0),
+        "total": int(result.get("total") or len(examples)),
+        "runtime_ms": int(result.get("runtime_ms") or 0),
+        "error": result.get("error"),
+        "detail": result.get("detail") or "",
+        "outcomes": outcomes,
+    }
+
+
+@app.post("/api/v1/coding-lab/problems/{problem_id}/submit")
+def coding_lab_submit(
+    problem_id: str,
+    payload: CodingLabCodeIn,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    row = get_problem(problem_id)
+    if not row:
+        raise HTTPException(404, "Coding problem not found")
+    if payload.language != "python":
+        raise HTTPException(400, "Only Python submissions are persisted on the server; JavaScript runs locally in your browser")
+    _check_coding_rate(CODING_SUBMIT_LIMITER, user, "submit")
+    tests = list(row.get("tests") or [])
+    if not code_execution_enabled():
+        return {
+            "problem_id": problem_id, "language": "python",
+            "enabled": False, "evaluated": False,
+            "status": "runner_disabled",
+            "passed": 0, "total": len(tests), "runtime_ms": 0,
+            "error": "runner_disabled",
+            "detail": "Code execution is disabled on this server; Python can still be practiced in the browser fallback.",
+            "results": [], "submission": None,
+            "solved": problem_id in _coding_solved_ids(db, user.id),
+        }
+    check_entitlement(user, "coding_submission", db)
+    result = run_python_tests(payload.code, row["function_name"], tests, include_actual=False)
+    status = runner_status(result)
+    _raise_coding_runner_capacity(status, result)
+    sanitized = sanitized_submission_results(result)
+    submission = CodingLabSubmission(
+        user_id=user.id, problem_id=problem_id, language="python",
+        code=payload.code, status=status,
+        passed=int(result.get("passed") or 0),
+        total=int(result.get("total") or len(tests)),
+        runtime_ms=int(result.get("runtime_ms") or 0),
+        error_category=str(result.get("error") or "")[:80],
+        result={"results": sanitized, "timed_out": bool(result.get("timed_out"))},
+    )
+    db.add(submission)
+    db.commit()
+    db.refresh(submission)
+    solved_ids = _coding_solved_ids(db, user.id)
+    return {
+        "problem_id": problem_id, "language": "python",
+        "enabled": True, "evaluated": True,
+        "status": status,
+        "passed": submission.passed, "total": submission.total,
+        "runtime_ms": submission.runtime_ms,
+        "error": result.get("error"),
+        "detail": result.get("detail") or "",
+        "results": sanitized,
+        "submission": _coding_submission_summary(submission),
+        "solved": problem_id in solved_ids,
+        "progress": {
+            "solved_count": len(solved_ids),
+            "total_problems": len(catalog()),
+        },
+    }
+
+
+@app.get("/api/v1/coding-lab/submissions")
+def coding_lab_submissions(
+    problem_id: str = Query(default="", max_length=120),
+    status: str = Query(default="", max_length=30),
+    page: int = Query(default=1, ge=1, le=10000),
+    page_size: int = Query(default=20, ge=1, le=50),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    filters = [CodingLabSubmission.user_id == user.id]
+    if problem_id.strip():
+        filters.append(CodingLabSubmission.problem_id == problem_id.strip())
+    if status.strip():
+        if status.strip() not in {"accepted", "wrong_answer", "runtime_error", "time_limit_exceeded", "invalid_submission"}:
+            raise HTTPException(400, "Invalid submission status filter")
+        filters.append(CodingLabSubmission.status == status.strip())
+    total = db.scalar(select(func.count(CodingLabSubmission.id)).where(*filters)) or 0
+    pages = max(1, (total + page_size - 1) // page_size)
+    rows = db.scalars(select(CodingLabSubmission).where(*filters).order_by(
+        CodingLabSubmission.created_at.desc(), CodingLabSubmission.id.desc(),
+    ).limit(page_size).offset((page - 1) * page_size)).all()
+    return {
+        "items": [_coding_submission_summary(row) for row in rows],
+        "page": page, "page_size": page_size, "total": total, "pages": pages,
+    }
+
+
+@app.get("/api/v1/coding-lab/submissions/{submission_id}")
+def coding_lab_submission_detail(
+    submission_id: str,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    submission = db.get(CodingLabSubmission, submission_id)
+    if not submission or submission.user_id != user.id:
+        raise HTTPException(404, "Submission not found")
+    data = _coding_submission_summary(submission)
+    data["code"] = submission.code
+    result = submission.result if isinstance(submission.result, dict) else {}
+    data["results"] = list(result.get("results") or [])
+    data["timed_out"] = bool(result.get("timed_out"))
+    return data
+
+
+@app.get("/api/v1/coding-lab/progress")
+def coding_lab_progress(
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    return _coding_progress_payload(db, user, _coding_solved_ids(db, user.id))
