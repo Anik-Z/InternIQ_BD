@@ -1,8 +1,9 @@
-fastapi==0.115.12
-uvicorn[standard]==0.34.0
+fastapi==0.170.9
+starlette==1.11.2
+uvicorn[standard]==0.58.0
 SQLAlchemy==2.0.39
 psycopg[binary]==3.2.6
-pydantic==2.10.6
-alembic==1.15.1
-python-multipart==0.0.20
-pypdf==5.1.0
+pydantic==2.14.4
+alembic==1.20.1
+python-multipart==0.0.37
+pypdf==7.4.2
