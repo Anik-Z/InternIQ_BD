@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, Clock3, Code2, FileText, Play, RefreshCw, RotateCcw, Send, XCircle } from 'lucide-react';
+import CodingLab from './CodingLab';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
@@ -179,7 +180,7 @@ export function AssessmentResultView({ result, answers = [] }: { result: any; an
   );
 }
 
-export default function AssessmentCentre({ token, notify }: { token: string; notify: Notify }) {
+export default function AssessmentCentre({ token, notify, userId }: { token: string; notify: Notify; userId: string }) {
   const [assessments, setAssessments] = useState<any[]>([]);
   const [attempts, setAttempts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,6 +190,7 @@ export default function AssessmentCentre({ token, notify }: { token: string; not
   const [result, setResult] = useState<any | null>(null);
   const [reviewAnswers, setReviewAnswers] = useState<any[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [showCodingLab, setShowCodingLab] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -360,6 +362,10 @@ export default function AssessmentCentre({ token, notify }: { token: string; not
       }).length
     : 0;
 
+  if (showCodingLab) {
+    return <CodingLab userId={userId} notify={notify} onBack={() => setShowCodingLab(false)} />;
+  }
+
   if (activeAttempt) {
     const questions: any[] = activeAttempt.questions || [];
     return (
@@ -374,6 +380,9 @@ export default function AssessmentCentre({ token, notify }: { token: string; not
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <button className="secondary-btn" onClick={() => setShowCodingLab(true)}>
+                <Code2 size={14} /> Coding lab
+              </button>
               {secondsLeft !== null && (
                 <span className={`pill ${timeUp ? 'pill-amber' : secondsLeft <= 60 ? 'pill-amber' : 'pill-blue'}`}>
                   <Clock3 size={12} /> {timeUp ? 'Time is up' : formatSeconds(secondsLeft)}
@@ -494,9 +503,14 @@ export default function AssessmentCentre({ token, notify }: { token: string; not
               Grading is deterministic: MCQ answers are exact, technical answers use keyword rubrics, and code is tested in a restricted runner or reviewed statically.
             </p>
           </div>
-          <button className="secondary-btn" onClick={() => { setLoading(true); load(); }} disabled={loading}>
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button className="primary-btn" onClick={() => setShowCodingLab(true)}>
+              <Code2 size={14} /> Open coding lab
+            </button>
+            <button className="secondary-btn" onClick={() => { setLoading(true); load(); }} disabled={loading}>
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            </button>
+          </div>
         </div>
       </section>
 
