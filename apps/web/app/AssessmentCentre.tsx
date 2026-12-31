@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronDown, ClipboardList, Clock3, Code2, FileText, Play, RefreshCw, RotateCcw, Send, XCircle } from 'lucide-react';
 import CodingLab from './CodingLab';
 
@@ -20,18 +20,51 @@ function apiError(payload: any, fallback: string): string {
   return payload?.message || fallback;
 }
 
-async function request(path: string, token: string, options: RequestInit = {}) {
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(options.headers || {}),
-    },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(apiError(data, `Request failed (${response.status})`));
-  return data;
+function isAbortError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && (error as { name?: string }).name === 'AbortError');
+}
+
+async function request(path: string, token: string, options: RequestInit & { timeoutMs?: number } = {}) {
+  const { timeoutMs = 20000, signal, ...fetchOptions } = options;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const forwardAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', forwardAbort, { once: true });
+  }
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${API}${path}`, {
+        ...fetchOptions,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          ...(fetchOptions.headers || {}),
+        },
+      });
+    } catch (error) {
+      if (timedOut) throw new Error('The request timed out. Please check your connection and try again.');
+      if (signal?.aborted || isAbortError(error)) throw error;
+      throw new Error('Could not reach the server. Check your connection and try again.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(apiError(data, `Request failed (${response.status})`));
+    return data;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener('abort', forwardAbort);
+  }
+}
+
+function attemptDraftKey(userId: string, attemptId: string): string {
+  return `interniq:assessment-draft:v1:${encodeURIComponent(userId)}:${encodeURIComponent(attemptId)}`;
 }
 
 function formatType(value: string): string {
@@ -184,6 +217,7 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
   const [assessments, setAssessments] = useState<any[]>([]);
   const [attempts, setAttempts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState('');
   const [activeAttempt, setActiveAttempt] = useState<any | null>(null);
   const [drafts, setDrafts] = useState<Record<string, AnswerDraft>>({});
@@ -191,42 +225,32 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
   const [reviewAnswers, setReviewAnswers] = useState<any[]>([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showCodingLab, setShowCodingLab] = useState(false);
+  const draftWarnedRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [list, history] = await Promise.all([
-        request('/assessments', token),
-        request('/assessments/attempts', token),
+        request('/assessments', token, { signal }),
+        request('/assessments/attempts', token, { signal }),
       ]);
+      if (signal?.aborted) return;
       setAssessments(Array.isArray(list) ? list : []);
       setAttempts(Array.isArray(history) ? history : []);
     } catch (err: any) {
-      notify(err?.message || 'Could not load assessments.');
+      if (signal?.aborted || isAbortError(err)) return;
+      setLoadError(err?.message || 'Could not load assessments.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      try {
-        const [list, history] = await Promise.all([
-          request('/assessments', token),
-          request('/assessments/attempts', token),
-        ]);
-        if (cancelled) return;
-        setAssessments(Array.isArray(list) ? list : []);
-        setAttempts(Array.isArray(history) ? history : []);
-      } catch (err: any) {
-        if (!cancelled) notify(err?.message || 'Could not load assessments.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [token]);
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   useEffect(() => {
     if (!activeAttempt) return;
@@ -234,6 +258,30 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [activeAttempt]);
+
+  // Warn before leaving while a timed attempt is open; answers are also cached locally.
+  useEffect(() => {
+    if (!activeAttempt || activeAttempt.status === 'completed') return undefined;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [activeAttempt]);
+
+  // Persist answers per attempt so pause, navigating to the coding lab, or reload does not lose work.
+  useEffect(() => {
+    if (!activeAttempt || activeAttempt.status === 'completed') return;
+    try {
+      localStorage.setItem(attemptDraftKey(userId, activeAttempt.id), JSON.stringify({ drafts, savedAt: Date.now() }));
+    } catch (err) {
+      if (!draftWarnedRef.current) {
+        draftWarnedRef.current = true;
+        notify('Could not cache this attempt in your browser. Submit before closing the page.');
+      }
+    }
+  }, [activeAttempt, drafts, notify, userId]);
 
   const beginAttempt = (attempt: any) => {
     if (!attempt) return;
@@ -252,7 +300,37 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
       else if (question.question_type === 'technical') nextDrafts[question.id] = { answer: '' };
       else nextDrafts[question.id] = { code: question.starter_code || '' };
     }
+    if (attempt.id) {
+      try {
+        const savedRaw = localStorage.getItem(attemptDraftKey(userId, attempt.id));
+        if (savedRaw) {
+          const saved = JSON.parse(savedRaw);
+          const savedDrafts = saved && typeof saved === 'object' ? saved.drafts : null;
+          if (savedDrafts && typeof savedDrafts === 'object') {
+            for (const question of attempt.questions || []) {
+              const value = savedDrafts[question.id];
+              if (!value || typeof value !== 'object') continue;
+              if (question.question_type === 'mcq' && typeof value.selected_option === 'number') {
+                nextDrafts[question.id] = { selected_option: value.selected_option };
+              } else if (question.question_type === 'technical' && typeof value.answer === 'string') {
+                nextDrafts[question.id] = { answer: value.answer };
+              } else if (question.question_type === 'coding' && typeof value.code === 'string') {
+                nextDrafts[question.id] = { code: value.code };
+              }
+            }
+          }
+        }
+      } catch (err) {
+        notify('Could not restore cached answers for this attempt; starting from a fresh draft.');
+      }
+    }
     setDrafts(nextDrafts);
+  };
+
+  const pauseAttempt = () => {
+    if (!activeAttempt) return;
+    setActiveAttempt(null);
+    notify('Attempt paused. Your answers are saved on this device; resume from the assessment centre.');
   };
 
   const startAttempt = async (assessmentId: string) => {
@@ -327,11 +405,14 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
       }
     }
     setBusy('submit');
+    const submittedAttemptId = activeAttempt.id;
     try {
-      const data = await request(`/assessments/attempts/${activeAttempt.id}/submit`, token, {
+      const data = await request(`/assessments/attempts/${submittedAttemptId}/submit`, token, {
         method: 'POST',
         body: JSON.stringify({ answers: payload }),
+        timeoutMs: 60000,
       });
+      try { localStorage.removeItem(attemptDraftKey(userId, submittedAttemptId)); } catch {}
       setActiveAttempt(null);
       setResult(data.result);
       setReviewAnswers(data.answers || []);
@@ -363,7 +444,7 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
     : 0;
 
   if (showCodingLab) {
-    return <CodingLab userId={userId} notify={notify} onBack={() => setShowCodingLab(false)} />;
+    return <CodingLab userId={userId} token={token} notify={notify} onBack={() => setShowCodingLab(false)} />;
   }
 
   if (activeAttempt) {
@@ -388,7 +469,7 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
                   <Clock3 size={12} /> {timeUp ? 'Time is up' : formatSeconds(secondsLeft)}
                 </span>
               )}
-              <button className="secondary-btn" onClick={() => setActiveAttempt(null)} disabled={busy === 'submit'}>
+              <button className="secondary-btn" onClick={pauseAttempt} disabled={busy === 'submit'}>
                 Pause &amp; exit
               </button>
             </div>
@@ -400,7 +481,7 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
             </p>
           )}
           <p className="text-[10px] text-slate-400 mt-3">
-            Your answers are graded only when you submit. You cannot change this assessment&apos;s questions, and attempts are limited.
+            Your answers are cached on this device as you type and graded only when you submit. You cannot change this assessment&apos;s questions, and attempts are limited.
           </p>
         </section>
 
@@ -479,7 +560,7 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
         })}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button className="secondary-btn" onClick={() => setActiveAttempt(null)} disabled={busy === 'submit'}>
+          <button className="secondary-btn" onClick={pauseAttempt} disabled={busy === 'submit'}>
             Pause &amp; exit
           </button>
           <button className="primary-btn" onClick={submitAttempt} disabled={busy === 'submit'}>
@@ -507,12 +588,21 @@ export default function AssessmentCentre({ token, notify, userId }: { token: str
             <button className="primary-btn" onClick={() => setShowCodingLab(true)}>
               <Code2 size={14} /> Open coding lab
             </button>
-            <button className="secondary-btn" onClick={() => { setLoading(true); load(); }} disabled={loading}>
+            <button className="secondary-btn" onClick={() => void load()} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
           </div>
         </div>
       </section>
+
+      {loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] text-rose-800" role="alert">
+          <span><b>Could not load assessments.</b> {loadError}</span>
+          <button type="button" className="secondary-btn bg-white" onClick={() => void load()} disabled={loading}>
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Retry
+          </button>
+        </div>
+      )}
 
       {result && (
         <div className="space-y-3">
