@@ -159,6 +159,143 @@ def startup():
                 db.add(Resource(title=title, category=category, skill_level=level, access_level=access,
                     source_url=url, description=description, skills=skills, is_approved=True,
                     reviewed_by_user_id=seed_admin.id if seed_admin else None, reviewed_at=seed_reviewed_at))
+        seed_admin = db.scalar(select(User).where(User.email == "admin@interniq.bd"))
+        reviewed_at = datetime.now(timezone.utc)
+        youtube_courses = [
+            ("CS50x: Introduction to Computer Science", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=Harvard+CS50x+full+course",
+             "Harvard's free introductory computer science course, with problem sets in C, Python, SQL and web development.",
+             ["Computer Science", "C", "Python", "SQL", "Web Development"],
+             ["Software Engineer", "Frontend Developer", "Backend Developer", "Data Analyst"]),
+            ("Python Programming Full Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+Python+full+course",
+             "Search YouTube for freeCodeCamp's full Python programming course and follow along with coding exercises.",
+             ["Python", "Programming", "Problem Solving"],
+             ["Software Engineer", "Data Analyst", "Data Scientist", "QA Engineer"]),
+            ("JavaScript Full Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+JavaScript+full+course",
+             "Search for a long-form JavaScript course covering the language basics and practical projects.",
+             ["JavaScript", "Programming", "Web Development"],
+             ["Software Engineer", "Frontend Developer", "Backend Developer"]),
+            ("React Full Course", "Technology", "Intermediate",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+React+full+course",
+             "Practice building component-based interfaces with a full React course and project walkthrough.",
+             ["React", "JavaScript", "Frontend"],
+             ["Software Engineer", "Frontend Developer"]),
+            ("HTML and CSS Full Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+HTML+CSS+full+course",
+             "Learn semantic HTML, modern CSS and responsive layouts through a project-based course.",
+             ["HTML", "CSS", "Responsive Design"],
+             ["Software Engineer", "Frontend Developer", "UI/UX Designer"]),
+            ("SQL Full Course", "Data", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+SQL+full+course",
+             "Learn relational databases, SELECT queries, joins and aggregation with practical examples.",
+             ["SQL", "Databases", "PostgreSQL"],
+             ["Software Engineer", "Backend Developer", "Data Analyst", "Data Scientist", "Business Analyst"]),
+            ("Excel for Data Analysis", "Data", "Beginner",
+             "https://www.youtube.com/results?search_query=Excel+for+data+analysis+full+course",
+             "Practice spreadsheet formulas, cleaning, pivot tables and charts for entry-level analysis work.",
+             ["Excel", "Data Analysis", "Spreadsheets"],
+             ["Data Analyst", "Business Analyst", "Finance Analyst"]),
+            ("Power BI Full Course", "Data", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+Power+BI+full+course",
+             "Build interactive dashboards and learn data modeling and visualization with a guided Power BI course.",
+             ["Power BI", "Data Visualization", "SQL"],
+             ["Data Analyst", "Business Analyst", "Finance Analyst"]),
+            ("Python for Data Analysis with Pandas", "Data", "Intermediate",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+Pandas+data+analysis+full+course",
+             "Work with tabular datasets using Python, pandas, cleaning and exploratory data analysis.",
+             ["Python", "Pandas", "Data Analysis"],
+             ["Data Analyst", "Data Scientist"]),
+            ("Machine Learning Full Course", "Data", "Intermediate",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+machine+learning+full+course",
+             "Study supervised learning, model evaluation and practical machine-learning workflows.",
+             ["Python", "Machine Learning", "Statistics"],
+             ["Data Scientist", "Software Engineer"]),
+            ("Figma UI/UX Design Course", "Design", "Beginner",
+             "https://www.youtube.com/results?search_query=Figma+UI+UX+design+full+course",
+             "Practice user flows, wireframes, reusable components and interactive prototypes in Figma.",
+             ["Figma", "UI/UX Design", "Prototyping"],
+             ["UI/UX Designer", "Frontend Developer"]),
+            ("Google Analytics 4 for Beginners", "Marketing", "Beginner",
+             "https://www.youtube.com/results?search_query=Google+Analytics+4+beginner+course",
+             "Learn web analytics terminology, reports and measurement basics for digital campaigns.",
+             ["Google Analytics", "Digital Marketing", "Analytics"],
+             ["Digital Marketer", "Marketing Analyst"]),
+            ("SEO Fundamentals Course", "Marketing", "Beginner",
+             "https://www.youtube.com/results?search_query=Ahrefs+SEO+course+for+beginners",
+             "Explore keyword research, on-page SEO, technical SEO and content discovery with guided lessons.",
+             ["SEO", "Content Marketing", "Keyword Research"],
+             ["Digital Marketer", "Marketing Analyst", "Content Marketer"]),
+            ("Digital Marketing Full Course", "Marketing", "Beginner",
+             "https://www.youtube.com/results?search_query=digital+marketing+full+course+for+beginners",
+             "Build a foundation in audience research, content, social channels and campaign measurement.",
+             ["Digital Marketing", "Social Media", "Campaigns"],
+             ["Digital Marketer", "Marketing Analyst", "Content Marketer"]),
+            ("Manual Software Testing Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=manual+software+testing+full+course",
+             "Learn test cases, bug reports, exploratory testing and core QA workflows.",
+             ["Software Testing", "Test Cases", "Bug Reporting"],
+             ["QA Engineer", "Software Engineer"]),
+            ("Postman API Testing Course", "Technology", "Intermediate",
+             "https://www.youtube.com/results?search_query=Postman+API+testing+full+course",
+             "Practice HTTP requests, collections, environments and automated API checks in Postman.",
+             ["API Testing", "Postman", "REST API"],
+             ["QA Engineer", "Backend Developer", "Software Engineer"]),
+            ("Git and GitHub Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+Git+and+GitHub+course",
+             "Practice version control, branches, commits and team collaboration with GitHub.",
+             ["Git", "GitHub", "Collaboration"],
+             ["Software Engineer", "Frontend Developer", "Backend Developer", "QA Engineer"]),
+            ("Docker Full Course", "Technology", "Intermediate",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+Docker+full+course",
+             "Learn container images, Dockerfiles, networking and Compose through guided examples.",
+             ["Docker", "Containers", "DevOps"],
+             ["Cloud/DevOps Engineer", "Backend Developer"]),
+            ("AWS Cloud Practitioner Course", "Technology", "Beginner",
+             "https://www.youtube.com/results?search_query=AWS+Cloud+Practitioner+full+course",
+             "Study core cloud concepts, AWS services, security and pricing for an entry-level cloud foundation.",
+             ["AWS", "Cloud Computing", "Cloud Fundamentals"],
+             ["Cloud/DevOps Engineer", "Software Engineer"]),
+            ("Business Analysis Fundamentals", "Business", "Beginner",
+             "https://www.youtube.com/results?search_query=business+analyst+full+course+requirements+elicitation",
+             "Practice stakeholder analysis, requirements gathering, process mapping and clear documentation.",
+             ["Requirements Analysis", "Process Mapping", "Stakeholder Management"],
+             ["Business Analyst", "Product Manager"]),
+            ("Project Management Fundamentals", "Business", "Beginner",
+             "https://www.youtube.com/results?search_query=project+management+full+course+for+beginners",
+             "Learn project scope, planning, risk tracking, collaboration and delivery fundamentals.",
+             ["Project Management", "Planning", "Communication"],
+             ["Project Manager", "Business Analyst", "Product Manager"]),
+            ("Financial Modeling with Excel", "Finance", "Intermediate",
+             "https://www.youtube.com/results?search_query=financial+modeling+Excel+full+course",
+             "Practice spreadsheet-based financial statements, forecasting and model structure.",
+             ["Financial Modeling", "Excel", "Finance"],
+             ["Finance Analyst", "Business Analyst"]),
+            ("Data Structures and Algorithms Course", "Technology", "Intermediate",
+             "https://www.youtube.com/results?search_query=freeCodeCamp+data+structures+algorithms+full+course",
+             "Strengthen programming interviews with common data structures, algorithm patterns and complexity analysis.",
+             ["Data Structures", "Algorithms", "Problem Solving"],
+             ["Software Engineer", "Frontend Developer", "Backend Developer"]),
+            ("Technical Interview Practice", "Career", "Beginner",
+             "https://www.youtube.com/results?search_query=technical+interview+preparation+software+engineering+course",
+             "Use guided interview walkthroughs to practice explaining solutions and structuring technical answers.",
+             ["Interview Preparation", "Communication", "Problem Solving"],
+             ["Software Engineer", "Frontend Developer", "Backend Developer", "QA Engineer"]),
+        ]
+        existing_youtube_urls = set(db.scalars(
+            select(Resource.source_url).where(Resource.source_url.like("https://www.youtube.com/results?search_query=%"))
+        ).all())
+        for title, category, level, url, description, skills, roles in youtube_courses:
+            if url in existing_youtube_urls:
+                continue
+            db.add(Resource(
+                title=title, category=category, skill_level=level, access_level="free",
+                source_url=url, description=description, skills=skills, target_roles=roles,
+                is_approved=True, reviewed_by_user_id=seed_admin.id if seed_admin else None,
+                reviewed_at=reviewed_at,
+            ))
+            existing_youtube_urls.add(url)
         db.commit()
     finally: db.close()
 
@@ -1940,7 +2077,8 @@ def _resource_dict(resource: Resource) -> dict:
     return {"id": resource.id, "title": resource.title, "category": resource.category,
             "skill_level": resource.skill_level, "access_level": resource.access_level,
             "source_url": resource.source_url, "description": resource.description,
-            "skills": list(resource.skills or []), "is_approved": resource.is_approved,
+            "skills": list(resource.skills or []), "target_roles": list(resource.target_roles or []),
+            "is_approved": resource.is_approved,
             "reviewed_by_user_id": resource.reviewed_by_user_id,
             "reviewed_at": _iso(resource.reviewed_at), "created_at": _iso(resource.created_at)}
 
@@ -2239,7 +2377,7 @@ def career_recommendations(target_role: str = Query(..., min_length=2, max_lengt
 
 
 @app.get("/api/v1/career/resources")
-def list_learning_resources(skill: str = "", category: str = "",
+def list_learning_resources(skill: str = "", category: str = "", role: str = "",
                             limit: int = Query(50, ge=1, le=100),
                             user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = _accessible_resources(db, user)
@@ -2247,6 +2385,9 @@ def list_learning_resources(skill: str = "", category: str = "",
     for row in rows:
         if category and category.strip().lower() != "all" and row.category.lower() != category.strip().lower():
             continue
+        if role and role.strip().lower() != "all" and row.target_roles:
+            if role.strip().lower() not in {target.lower() for target in row.target_roles}:
+                continue
         if skill:
             key = canonical_skill(skill)
             haystack = " ".join([row.title, row.description] + list(row.skills or [])).lower()
@@ -2487,7 +2628,8 @@ def admin_create_resource(payload: LearningResourceIn, user: User = Depends(admi
     resource = Resource(title=payload.title.strip(), category=payload.category.strip(),
                         skill_level=payload.skill_level.strip(), access_level=payload.access_level,
                         source_url=payload.source_url.strip(), description=payload.description.strip(),
-                        skills=_clean_skills(payload.skills), is_approved=False)
+                        skills=_clean_skills(payload.skills), target_roles=_clean_skills(payload.target_roles, 20),
+                        is_approved=False)
     db.add(resource)
     db.flush()
     record_admin_action(db, user, "resource.created", "resource", resource.id,
@@ -2512,8 +2654,8 @@ def admin_update_resource(resource_id: str, payload: LearningResourceUpdateIn,
             value = str(value).strip()
             if value and not value.startswith("https://"):
                 raise HTTPException(400, "Resource source URLs must use HTTPS")
-        elif field == "skills":
-            value = _clean_skills(value)
+        elif field in {"skills", "target_roles"}:
+            value = _clean_skills(value, 20 if field == "target_roles" else 40)
         else:
             value = str(value).strip()
         setattr(resource, field, value)
