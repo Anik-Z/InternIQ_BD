@@ -20,14 +20,29 @@ from __future__ import annotations
 import ast
 import json
 import os
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
 MAX_CODE_CHARS = 20000
 MAX_AST_NODES = 1500
+
+
+def _max_concurrent_runs() -> int:
+    try:
+        value = int(os.getenv("CODE_RUNNER_MAX_CONCURRENT", "4") or 4)
+    except ValueError:
+        value = 4
+    return max(1, min(32, value))
+
+
+# Bounds the number of simultaneous child processes in this API worker.
+# Each worker process has its own semaphore; this is a per-process guard.
+_RUNNER_SLOTS = threading.BoundedSemaphore(_max_concurrent_runs())
 
 ALLOWED_ATTRIBUTES = {
     # list
@@ -183,12 +198,23 @@ def main():
         emit({"ok": False, "stage": "load", "error": "FunctionNotDefined"})
         return
     results = []
+    include_actual = bool(payload.get("include_actual"))
     for case in payload["test_cases"]:
         try:
             value = fn(*case.get("args", []))
-            results.append({"passed": bool(value == case.get("expected")), "error": None})
+            row = {"passed": bool(value == case.get("expected")), "error": None}
+            if include_actual:
+                try:
+                    encoded = json.dumps(value, allow_nan=False)
+                    row["actual"] = value if len(encoded) <= 4000 else None
+                except (TypeError, ValueError):
+                    row["actual"] = None
+            results.append(row)
         except BaseException as exc:
-            results.append({"passed": False, "error": type(exc).__name__})
+            row = {"passed": False, "error": type(exc).__name__}
+            if include_actual:
+                row["actual"] = None
+            results.append(row)
     emit({"ok": True, "results": results})
 
 
@@ -227,11 +253,19 @@ def _disabled_result(total: int) -> dict[str, Any]:
     }
 
 
-def run_python_tests(code: str, function_name: str, test_cases: Any) -> dict[str, Any]:
+def run_python_tests(
+    code: str,
+    function_name: str,
+    test_cases: Any,
+    *,
+    include_actual: bool = False,
+) -> dict[str, Any]:
     """Run `function_name(*args)` for each test case in a restricted child process.
 
-    Returns counts and sanitized error categories only. Updates/feedback should
-    never include hidden test inputs or expected values.
+    Returns counts and sanitized error categories only. Hidden test inputs and
+    expected values are never returned. ``include_actual`` is only for the
+    public-example "Run" endpoint in the coding lab; never use it for hidden
+    assessment or submission tests.
     """
     try:
         cases = _validate_test_cases(test_cases)
@@ -239,7 +273,7 @@ def run_python_tests(code: str, function_name: str, test_cases: Any) -> dict[str
         return {
             "enabled": True, "ok": False, "results": [], "passed": 0, "total": 0,
             "error": "invalid_test_cases", "detail": str(exc)[:200],
-            "timed_out": False, "runner": "python",
+            "timed_out": False, "runner": "python", "runtime_ms": 0,
         }
     total = len(cases)
     if not code_execution_enabled():
@@ -250,7 +284,7 @@ def run_python_tests(code: str, function_name: str, test_cases: Any) -> dict[str
         return {
             "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
             "error": "invalid_submission", "detail": message[:240],
-            "timed_out": False, "runner": "python",
+            "timed_out": False, "runner": "python", "runtime_ms": 0,
         }
 
     try:
@@ -259,45 +293,69 @@ def run_python_tests(code: str, function_name: str, test_cases: Any) -> dict[str
         timeout = 4.0
     timeout = max(1.0, min(10.0, timeout))
 
-    payload = {"code": code, "function_name": function_name, "test_cases": cases}
-    try:
-        with tempfile.TemporaryDirectory(prefix="interniq-code-") as tmp:
-            harness = Path(tmp) / "harness.py"
-            payload_file = Path(tmp) / "payload.json"
-            harness.write_text(_harness_script(function_name), encoding="utf-8")
-            payload_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-            env = {
-                "PYTHONIOENCODING": "utf-8",
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PATH": os.environ.get("PATH", ""),
-                "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
-                "TEMP": tmp,
-                "TMP": tmp,
-            }
-            try:
-                proc = subprocess.run(
-                    [sys.executable, "-I", "-S", str(harness), str(payload_file)],
-                    capture_output=True, text=True, timeout=timeout, cwd=tmp, env=env,
-                )
-            except subprocess.TimeoutExpired:
-                return {
-                    "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
-                    "error": "time_limit_exceeded",
-                    "detail": f"Code did not finish within {timeout:g} seconds",
-                    "timed_out": True, "runner": "python",
-                }
-    except Exception:
+    if not _RUNNER_SLOTS.acquire(timeout=min(2.0, timeout)):
         return {
             "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
-            "error": "runner_unavailable", "detail": "Code runner could not start",
-            "timed_out": False, "runner": "python",
+            "error": "runner_busy", "detail": "Code runner is busy; try again shortly",
+            "timed_out": False, "runner": "python", "runtime_ms": 0,
         }
+
+    payload = {
+        "code": code,
+        "function_name": function_name,
+        "test_cases": cases,
+        "include_actual": bool(include_actual),
+    }
+    started = time.perf_counter()
+    timed_out_result: dict[str, Any] | None = None
+    try:
+        try:
+            with tempfile.TemporaryDirectory(prefix="interniq-code-") as tmp:
+                harness = Path(tmp) / "harness.py"
+                payload_file = Path(tmp) / "payload.json"
+                harness.write_text(_harness_script(function_name), encoding="utf-8")
+                payload_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+                env = {
+                    "PYTHONIOENCODING": "utf-8",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PATH": os.environ.get("PATH", ""),
+                    "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+                    "TEMP": tmp,
+                    "TMP": tmp,
+                }
+                try:
+                    # Fixed interpreter and generated harness path; candidate code is data inside payload.
+                    proc = subprocess.run(  # nosec B603
+                        [sys.executable, "-I", "-S", str(harness), str(payload_file)],
+                        capture_output=True, text=True, timeout=timeout, cwd=tmp, env=env,
+                    )
+                except subprocess.TimeoutExpired:
+                    timed_out_result = {
+                        "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
+                        "error": "time_limit_exceeded",
+                        "detail": f"Code did not finish within {timeout:g} seconds",
+                        "timed_out": True, "runner": "python",
+                        "runtime_ms": int(round((time.perf_counter() - started) * 1000)),
+                    }
+        except Exception:
+            return {
+                "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
+                "error": "runner_unavailable", "detail": "Code runner could not start",
+                "timed_out": False, "runner": "python",
+                "runtime_ms": int(round((time.perf_counter() - started) * 1000)),
+            }
+    finally:
+        _RUNNER_SLOTS.release()
+
+    if timed_out_result is not None:
+        return timed_out_result
+    runtime_ms = int(round((time.perf_counter() - started) * 1000))
 
     if proc.returncode != 0:
         return {
             "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
             "error": "runtime_error", "detail": "Code process stopped unexpectedly",
-            "timed_out": False, "runner": "python",
+            "timed_out": False, "runner": "python", "runtime_ms": runtime_ms,
         }
     lines = [line for line in (proc.stdout or "").splitlines() if line.strip()]
     try:
@@ -310,19 +368,23 @@ def run_python_tests(code: str, function_name: str, test_cases: Any) -> dict[str
             "enabled": True, "ok": False, "results": [], "passed": 0, "total": total,
             "error": data.get("error") or "failed_to_load",
             "detail": ("Code could not be loaded" if stage == "load" else "Code execution failed"),
-            "timed_out": False, "runner": "python",
+            "timed_out": False, "runner": "python", "runtime_ms": runtime_ms,
         }
     raw_results = data.get("results") or []
     results = []
     for index in range(total):
         row = raw_results[index] if index < len(raw_results) and isinstance(raw_results[index], dict) else {}
         error = row.get("error")
-        results.append({
+        result_row: dict[str, Any] = {
             "passed": bool(row.get("passed")),
             "error": str(error)[:60] if error else None,
-        })
+        }
+        if include_actual:
+            result_row["actual"] = row.get("actual")
+        results.append(result_row)
     passed = sum(1 for row in results if row["passed"])
     return {
         "enabled": True, "ok": True, "results": results, "passed": passed, "total": total,
         "error": None, "detail": "", "timed_out": False, "runner": "python",
+        "runtime_ms": runtime_ms,
     }
