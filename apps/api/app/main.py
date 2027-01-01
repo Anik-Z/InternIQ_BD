@@ -40,6 +40,7 @@ from .assessment_service import (
     validate_questions as validate_platform_questions,
 )
 from .code_runner import code_execution_enabled, run_python_tests
+from .code_runner_languages import run_cpp_tests, run_java_tests
 from .coding_lab_service import (
     DIFFICULTY_ORDER, catalog, catalog_by_id, filter_problems, get_problem,
     hint_at, problem_detail, problem_summary, runner_status,
@@ -4105,6 +4106,22 @@ def _raise_coding_runner_capacity(status: str, result: dict) -> None:
     )
 
 
+def _run_coding_tests(
+    language: str, code: str, function_name: str, signature: dict,
+    test_cases: list, *, include_actual: bool,
+) -> dict:
+    """Dispatch server execution for Python, Java and C++ practice submissions."""
+    if language == "python":
+        return run_python_tests(code, function_name, test_cases, include_actual=include_actual)
+    if language == "java":
+        return run_java_tests(
+            code, function_name, signature, test_cases, include_actual=include_actual)
+    if language == "cpp":
+        return run_cpp_tests(
+            code, function_name, signature, test_cases, include_actual=include_actual)
+    raise HTTPException(400, "Unsupported server execution language")
+
+
 def _coding_solved_ids(db: Session, user_id: str) -> set[str]:
     known = catalog_by_id()
     rows = db.scalars(select(CodingLabSubmission.problem_id).where(
@@ -4297,11 +4314,13 @@ def coding_lab_run(
     row = get_problem(problem_id)
     if not row:
         raise HTTPException(404, "Coding problem not found")
-    if payload.language != "python":
-        raise HTTPException(400, "JavaScript practice runs locally in your browser; the server runner supports Python only")
+    if payload.language == "javascript":
+        raise HTTPException(400, "JavaScript practice runs locally in your browser; the server runner supports Python, Java and C++")
     _check_coding_rate(CODING_RUN_LIMITER, user, "run")
     examples = list(row.get("examples") or [])[:2]
-    result = run_python_tests(payload.code, row["function_name"], examples, include_actual=True)
+    result = _run_coding_tests(
+        payload.language, payload.code, row["function_name"], row.get("signature") or {},
+        examples, include_actual=True)
     status = runner_status(result)
     _raise_coding_runner_capacity(status, result)
     raw_results = result.get("results") if result.get("ok") else []
@@ -4318,7 +4337,7 @@ def coding_lab_run(
                 "error": str(item.get("error"))[:60] if item.get("error") else None,
             })
     return {
-        "problem_id": problem_id, "language": "python",
+        "problem_id": problem_id, "language": payload.language,
         "enabled": bool(result.get("enabled")),
         "evaluated": bool(result.get("enabled") and result.get("ok")),
         "status": status,
@@ -4341,28 +4360,35 @@ def coding_lab_submit(
     row = get_problem(problem_id)
     if not row:
         raise HTTPException(404, "Coding problem not found")
-    if payload.language != "python":
-        raise HTTPException(400, "Only Python submissions are persisted on the server; JavaScript runs locally in your browser")
+    if payload.language == "javascript":
+        raise HTTPException(400, "JavaScript practice runs locally in your browser; the server runner supports Python, Java and C++")
     _check_coding_rate(CODING_SUBMIT_LIMITER, user, "submit")
     tests = list(row.get("tests") or [])
     if not code_execution_enabled():
+        detail = (
+            "Code execution is disabled on this server; Python can still be practiced in the browser fallback."
+            if payload.language == "python"
+            else "Code execution is disabled on this server; this language requires the server runner."
+        )
         return {
-            "problem_id": problem_id, "language": "python",
+            "problem_id": problem_id, "language": payload.language,
             "enabled": False, "evaluated": False,
             "status": "runner_disabled",
             "passed": 0, "total": len(tests), "runtime_ms": 0,
             "error": "runner_disabled",
-            "detail": "Code execution is disabled on this server; Python can still be practiced in the browser fallback.",
+            "detail": detail,
             "results": [], "submission": None,
             "solved": problem_id in _coding_solved_ids(db, user.id),
         }
     check_entitlement(user, "coding_submission", db)
-    result = run_python_tests(payload.code, row["function_name"], tests, include_actual=False)
+    result = _run_coding_tests(
+        payload.language, payload.code, row["function_name"], row.get("signature") or {},
+        tests, include_actual=False)
     status = runner_status(result)
     _raise_coding_runner_capacity(status, result)
     sanitized = sanitized_submission_results(result)
     submission = CodingLabSubmission(
-        user_id=user.id, problem_id=problem_id, language="python",
+        user_id=user.id, problem_id=problem_id, language=payload.language,
         code=payload.code, status=status,
         passed=int(result.get("passed") or 0),
         total=int(result.get("total") or len(tests)),
@@ -4375,7 +4401,7 @@ def coding_lab_submit(
     db.refresh(submission)
     solved_ids = _coding_solved_ids(db, user.id)
     return {
-        "problem_id": problem_id, "language": "python",
+        "problem_id": problem_id, "language": payload.language,
         "enabled": True, "evaluated": True,
         "status": status,
         "passed": submission.passed, "total": submission.total,
