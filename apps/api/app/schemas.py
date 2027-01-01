@@ -625,5 +625,5 @@ class AutomationRunIn(BaseModel):
 # --- Phase 13: Coding Practice Lab ---
 
 class CodingLabCodeIn(BaseModel):
-    language: str = Field(default="python", pattern="^(python|javascript)$")
+    language: str = Field(default="python", pattern="^(python|javascript|java|cpp)$")
     code: str = Field(min_length=1, max_length=20000)

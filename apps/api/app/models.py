@@ -698,7 +698,7 @@ class AutomationRun(Base):
 # --- Phase 13: Coding Practice Lab ---
 
 class CodingLabSubmission(Base):
-    """Server-persisted Python coding-lab submission (sanitized results only)."""
+    """Server-persisted coding-lab submission (Python/Java/C++; sanitized results only)."""
     __tablename__ = "coding_lab_submissions"
     __table_args__ = (
         Index("ix_coding_lab_submissions_user_problem_created", "user_id", "problem_id", "created_at"),
