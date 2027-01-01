@@ -12,6 +12,7 @@ const ts = require('typescript');
 
 const sourcePath = path.join(root, 'apps', 'web', 'app', 'codingLabProblems.ts');
 const enrichmentPath = path.join(root, 'scripts', 'coding-lab-enrichment.json');
+const extraEnrichmentPath = path.join(root, 'scripts', 'coding-lab-extra-enrichment.json');
 const targetPath = path.join(root, 'apps', 'api', 'app', 'data', 'coding_lab_problems.json');
 const frontendDetailsPath = path.join(root, 'apps', 'web', 'app', 'codingLabDetails.ts');
 
@@ -24,13 +25,27 @@ const transpiled = ts.transpileModule(source, {
 }).outputText;
 
 const moduleRef = { exports: {} };
-new Function('exports', 'module', 'require', transpiled)(moduleRef.exports, moduleRef, require);
+// codingLabProblems.ts imports the generated details module for signatures.
+// During catalog generation that module is not needed; provide a stub so the
+// source can be evaluated without a TypeScript loader.
+const syncRequire = (request) => {
+  if (request === './codingLabDetails') {
+    return { CODING_LAB_SIGNATURES: {} };
+  }
+  return require(request);
+};
+new Function('exports', 'module', 'require', transpiled)(moduleRef.exports, moduleRef, syncRequire);
 const problems = moduleRef.exports.CODING_LAB_PROBLEMS;
-if (!Array.isArray(problems) || problems.length !== 100) {
-  throw new Error(`Expected 100 coding lab problems, found ${problems?.length}`);
+if (!Array.isArray(problems) || problems.length !== 180) {
+  throw new Error(`Expected 180 coding lab problems, found ${problems?.length}`);
 }
 
-const enrichment = JSON.parse(fs.readFileSync(enrichmentPath, 'utf8'));
+const baseEnrichment = JSON.parse(fs.readFileSync(enrichmentPath, 'utf8'));
+const extraEnrichment = JSON.parse(fs.readFileSync(extraEnrichmentPath, 'utf8'));
+for (const id of Object.keys(extraEnrichment)) {
+  if (id in baseEnrichment) throw new Error(`Duplicate enrichment entry for ${id}`);
+}
+const enrichment = { ...baseEnrichment, ...extraEnrichment };
 
 const TOPIC_TAGS = {
   Arrays: ['Array'],
@@ -77,6 +92,85 @@ const TAG_RULES = [
 
 function parameterNames(problem) {
   return problem.parameters.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
+function arrayType(values) {
+  let element = null;
+  let nullableElements = false;
+  for (const item of values) {
+    if (item === null || item === undefined) {
+      nullableElements = true;
+      continue;
+    }
+    const itemType = Array.isArray(item) ? arrayType(item) : valueType(item);
+    if (!itemType) continue;
+    if (element === null) element = itemType;
+    else if (element !== itemType) {
+      throw new Error(`Unsupported mixed array types: ${element} and ${itemType}`);
+    }
+  }
+  if (element === null) return null;
+  if (element.endsWith('[]')) return `${element}[]`;
+  return `${element}${nullableElements ? '?' : ''}[]`;
+}
+
+function valueType(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return 'bool';
+  if (typeof value === 'number') return Number.isInteger(value) ? 'int' : 'double';
+  if (typeof value === 'string') return 'string';
+  if (Array.isArray(value)) return arrayType(value);
+  if (typeof value === 'object') {
+    let valueTypeName = null;
+    for (const item of Object.values(value)) {
+      const itemType = valueType(item);
+      if (!itemType) continue;
+      if (valueTypeName === null) valueTypeName = itemType;
+      else if (valueTypeName !== itemType) throw new Error(`Unsupported mixed map values: ${valueTypeName} and ${itemType}`);
+    }
+    return `map<string,${valueTypeName || 'int'}>`;
+  }
+  throw new Error(`Unsupported value type: ${typeof value}`);
+}
+function combineTypes(types) {
+  let nullable = false;
+  let merged = null;
+  for (const raw of types) {
+    if (raw === null || raw === undefined) {
+      nullable = true;
+      continue;
+    }
+    let current = raw;
+    if (current.endsWith('?') && !current.endsWith('[]')) {
+      nullable = true;
+      current = current.slice(0, -1);
+    }
+    if (merged === null) merged = current;
+    else if (merged !== current) {
+      if (merged.endsWith('[]') && current.endsWith('[]')) {
+        const left = merged.slice(0, -2);
+        const right = current.slice(0, -2);
+        if (left === `${right}?`) { continue; }
+        if (right === `${left}?`) { merged = current; continue; }
+      }
+      throw new Error(`Unsupported mixed types: ${merged} and ${current}`);
+    }
+  }
+  if (merged === null) throw new Error('Could not infer type from empty test values');
+  if (nullable && !merged.endsWith('[]') && !merged.startsWith('map<')) merged += '?';
+  return merged;
+}
+
+function inferSignature(problem) {
+  const params = parameterNames(problem);
+  const typedParams = params.map((name, index) => ({
+    name,
+    type: combineTypes(problem.tests.map((testCase) => valueType(testCase.args?.[index]))),
+  }));
+  return {
+    params: typedParams,
+    returns: combineTypes(problem.tests.map((testCase) => valueType(testCase.expected))),
+  };
 }
 
 function buildConstraints(problem, params) {
@@ -137,7 +231,11 @@ const rows = problems.map((problem, index) => {
     }
   }
   const params = parameterNames(problem);
-  const examples = problem.tests.slice(0, 2);
+  const explanations = Array.isArray(extra.example_explanations) ? extra.example_explanations : [];
+  const examples = problem.tests.slice(0, 2).map((testCase, exampleIndex) => (
+    explanations[exampleIndex] ? { ...testCase, explanation: explanations[exampleIndex] } : testCase
+  ));
+  const signature = extra.signature || inferSignature(problem);
   return {
     id: problem.id,
     number: index + 1,
@@ -147,6 +245,7 @@ const rows = problems.map((problem, index) => {
     function_name: problem.functionName,
     parameters: problem.parameters,
     prompt: problem.prompt,
+    signature,
     hints: [problem.hint, extra.hint2, extra.hint3],
     examples,
     tests: problem.tests,
@@ -169,7 +268,12 @@ const frontendDetails = Object.fromEntries(rows.map((row) => [row.id, {
   examples: row.examples,
   details: row.details,
 }]));
+const frontendSignatures = Object.fromEntries(rows.map((row) => [row.id, row.signature]));
 const frontendSource = `// Generated by scripts/sync-coding-lab-catalog.mjs. Do not edit by hand.\n` +
+  `export type PracticeSignature = {\n` +
+  `  params: { name: string; type: string }[];\n` +
+  `  returns: string;\n` +
+  `};\n\n` +
   `export type CodingLabProblemDetails = {\n` +
   `  approach: string;\n` +
   `  time_complexity: string;\n` +
@@ -180,9 +284,10 @@ const frontendSource = `// Generated by scripts/sync-coding-lab-catalog.mjs. Do 
   `};\n\n` +
   `export type CodingLabFallbackDetail = {\n` +
   `  hints: string[];\n` +
-  `  examples: { args: unknown[]; expected: unknown }[];\n` +
+  `  examples: { args: unknown[]; expected: unknown; explanation?: string }[];\n` +
   `  details: CodingLabProblemDetails;\n` +
   `};\n\n` +
+  `export const CODING_LAB_SIGNATURES: Record<string, PracticeSignature> = ${JSON.stringify(frontendSignatures, null, 2)};\n\n` +
   `export const CODING_LAB_DETAILS: Record<string, CodingLabFallbackDetail> = ${JSON.stringify(frontendDetails, null, 2)};\n`;
 fs.writeFileSync(frontendDetailsPath, frontendSource, 'utf8');
 
