@@ -1,0 +1,2693 @@
+{
+  "remove-element-count": {
+    "hint2": "Compare each element with val.",
+    "hint3": "Increment a counter only when the element differs from val.",
+    "approach": "Scan the array and count elements that are not equal to val. The order and original array contents do not matter for the returned count.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Array",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        },
+        {
+          "name": "val",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "merge-sorted-arrays": {
+    "hint2": "Use two pointers to compare the current values.",
+    "hint3": "Append the remaining tail of whichever input still has values.",
+    "approach": "Walk both sorted arrays with two indices, appending the smaller current value and advancing that pointer. Append any leftover values at the end.",
+    "time": "O(n + m)",
+    "space": "O(n + m)",
+    "tags": [
+      "Array",
+      "Two pointers",
+      "Sorting"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n + m) time and O(n + m) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "int[]"
+        },
+        {
+          "name": "second",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "plus-one-digits": {
+    "hint2": "A digit below nine simply increments and ends the carry.",
+    "hint3": "If every digit was nine, prepend a new leading one.",
+    "approach": "Walk from right to left carrying one. Turn trailing nines into zeroes; increment the first digit below nine, or prepend one when all digits were nine.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Array",
+      "Math"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "digits",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "summary-ranges": {
+    "hint2": "Track the start of the current run.",
+    "hint3": "Emit the run when the next number breaks the sequence.",
+    "approach": "Iterate through the sorted array, extending each run while the next value is current plus one. Format a single value as itself and longer runs as start->end.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Array",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "string[]"
+    }
+  },
+  "rotate-square-matrix": {
+    "hint2": "You can transpose the matrix and then reverse each row.",
+    "hint3": "Return a new matrix so the input is not mutated.",
+    "approach": "Build the result row by row: result[r][c] receives original[n-1-c][r]. This performs a 90-degree clockwise rotation without mutating the input.",
+    "time": "O(n^2)",
+    "space": "O(n^2)",
+    "tags": [
+      "Array",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n^2) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "matrix",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "set-matrix-zeroes": {
+    "hint2": "Use sets for the affected row and column indices.",
+    "hint3": "Rebuild each cell from the recorded sets.",
+    "approach": "Collect all row indices and column indices that contain a zero. Return a copy where a cell is zero if its row or column was recorded.",
+    "time": "O(rows * cols)",
+    "space": "O(rows + cols)",
+    "tags": [
+      "Array",
+      "Matrix",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows * cols) time and O(rows + cols) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "matrix",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "first-missing-positive": {
+    "hint2": "Place each value in its own index or use a set.",
+    "hint3": "Start searching from one after marking present values.",
+    "approach": "Insert all values into a set, then start at one and keep incrementing while the value is present. The first absent value is the answer.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Array",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "trapping-rain-water": {
+    "hint2": "A two-pointer scan can track left and right maximums.",
+    "hint3": "Move the pointer on the shorter side inward.",
+    "approach": "Use two pointers and their running maximum heights. The side with the smaller barrier determines the water level, so advance that pointer and add its trapped water.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Array",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty array",
+      "Single element",
+      "Negative numbers",
+      "Duplicate values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "heights",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "length-of-last-word": {
+    "hint2": "Either split on whitespace or scan backwards.",
+    "hint3": "The answer is the distance from the last space to the end.",
+    "approach": "Split the text on whitespace and return the length of the final token, or zero when there are no tokens.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "find-first-occurrence": {
+    "hint2": "Compare the substring with needle.",
+    "hint3": "Return the smallest matching index immediately.",
+    "approach": "Scan every possible start in haystack and compare the slice of needle's length; return the first exact match or -1.",
+    "time": "O(n * m)",
+    "space": "O(1)",
+    "tags": [
+      "String",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n * m) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "haystack",
+          "type": "string"
+        },
+        {
+          "name": "needle",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "roman-numeral-value": {
+    "hint2": "If a smaller symbol appears before a larger one, subtract it.",
+    "hint3": "Otherwise add each symbol's value.",
+    "approach": "Map Roman symbols to values and scan left to right, subtracting a symbol when the next symbol is larger and adding it otherwise.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "String",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "longest-palindromic-substring": {
+    "hint2": "Track the best start and length.",
+    "hint3": "Only replace the best when the new palindrome is strictly longer.",
+    "approach": "Try every substring, keeping the earliest one whenever a longer palindrome is found. For large inputs expand around centers instead.",
+    "time": "O(n^2)",
+    "space": "O(n^2)",
+    "tags": [
+      "String",
+      "Two pointers",
+      "Dynamic programming"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n^2) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "zigzag-conversion": {
+    "hint2": "Flip direction when reaching the top or bottom row.",
+    "hint3": "Append each character to its row's buffer.",
+    "approach": "Maintain one string per row, moving down until the last row and up until the first. Concatenate the row strings in order.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "rows",
+          "type": "int"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "string-to-integer": {
+    "hint2": "Consume digits until a non-digit or the end.",
+    "hint3": "Clamp the result to [-2147483648, 2147483647].",
+    "approach": "Validate the prefix as an integer the same way atoi does, then clamp the parsed value to the signed 32-bit limits.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "minimum-window-substring": {
+    "hint2": "Expand right until all required characters are covered.",
+    "hint3": "Shrink left while the window stays valid and remember the smallest window.",
+    "approach": "Maintain counts of target characters and expand the right edge until the window covers target. Then shrink from the left while valid, recording the shortest valid window.",
+    "time": "O(n + m)",
+    "space": "O(n + m)",
+    "tags": [
+      "String",
+      "Sliding window",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n + m) time and O(n + m) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "type": "string"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "longest-valid-parentheses": {
+    "hint2": "Push opening brackets and use closing brackets to measure pairs.",
+    "hint3": "Track the best length whenever a valid segment closes.",
+    "approach": "Keep a stack seeded with -1. Push opening indices; on a closing bracket pop and either update the best length from the new top or push the current index as the new boundary.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "String",
+      "Stack"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "majority-element": {
+    "hint2": "The majority value is the one with the largest count.",
+    "hint3": "Boyer-Moore voting uses constant extra space.",
+    "approach": "Count occurrences with a hash map and return the value whose count exceeds n / 2.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Hash table",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "ransom-note": {
+    "hint2": "Decrease those counts for each letter of ransom.",
+    "hint3": "Fail immediately when a needed count is zero.",
+    "approach": "Build a frequency map of magazine, then decrement it for each character of ransom. Return false when any character is unavailable.",
+    "time": "O(n + m)",
+    "space": "O(1)",
+    "tags": [
+      "Hash table",
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n + m) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "ransom",
+          "type": "string"
+        },
+        {
+          "name": "magazine",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "four-sum-count": {
+    "hint2": "Count all sums of the first two arrays.",
+    "hint3": "For each sum of the last two arrays, add the matching negative count.",
+    "approach": "Store frequencies of first[i] + second[j], then for each third[k] + fourth[l] add the count of its negation.",
+    "time": "O(n^2)",
+    "space": "O(n^2)",
+    "tags": [
+      "Hash table",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n^2) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "int[]"
+        },
+        {
+          "name": "second",
+          "type": "int[]"
+        },
+        {
+          "name": "third",
+          "type": "int[]"
+        },
+        {
+          "name": "fourth",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "contiguous-balanced-binary-array": {
+    "hint2": "Equal zeroes and ones mean the prefix sum repeats.",
+    "hint3": "Store the earliest index of each prefix sum.",
+    "approach": "Track the running prefix sum after mapping zero to -1 and one to +1. The distance between repeated prefix sums is a balanced subarray; keep the maximum.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Hash table",
+      "Array",
+      "Prefix sum"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "top-k-frequent-words": {
+    "hint2": "Sort the unique words by count descending and word ascending.",
+    "hint3": "Take the first k results.",
+    "approach": "Use a frequency map, sort unique words by the required tie-break order, and return the first k.",
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "tags": [
+      "Hash table",
+      "String",
+      "Sorting",
+      "Heap"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "words",
+          "type": "string[]"
+        },
+        {
+          "name": "k",
+          "type": "int"
+        }
+      ],
+      "returns": "string[]"
+    }
+  },
+  "find-all-anagrams": {
+    "hint2": "Maintain character counts for the current window.",
+    "hint3": "Compare window counts with pattern counts before advancing.",
+    "approach": "Slide a fixed-size window across text, updating character counts as one character enters and one leaves. Record starting indices whenever the window count map matches pattern.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Hash table",
+      "String",
+      "Sliding window"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "pattern",
+          "type": "string"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "substring-with-all-words": {
+    "hint2": "Use a frequency map of the words.",
+    "hint3": "Slide a window of length words.length * word length and compare chunk counts.",
+    "approach": "For each possible start, split the candidate window into equal-length chunks and compare its word counts with the required multiset.",
+    "time": "O(n * k)",
+    "space": "O(k)",
+    "tags": [
+      "Hash table",
+      "String",
+      "Sliding window"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n * k) time and O(k) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "words",
+          "type": "string[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "max-points-on-a-line": {
+    "hint2": "Represent the slope as a normalized pair using gcd.",
+    "hint3": "Handle duplicate points separately.",
+    "approach": "Fix each point, group all later points by their reduced direction vector using gcd, and track the largest group plus any duplicate points.",
+    "time": "O(n^2)",
+    "space": "O(n)",
+    "tags": [
+      "Hash table",
+      "Array",
+      "Math"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "All values distinct",
+      "Repeated values",
+      "Negative numbers or zero"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "points",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "baseball-game": {
+    "hint2": "Apply C, D and + using the top of the stack.",
+    "hint3": "Sum the stack at the end.",
+    "approach": "Process each operation with a stack: integer pushes the score, C pops, D pushes twice the top, and + pushes the sum of the top two.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Stack",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "Single element",
+      "Nested or interleaved patterns",
+      "Inputs that fully cancel"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "operations",
+          "type": "string[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "backspace-string-compare": {
+    "hint2": "Pop the last character when seeing '#'.",
+    "hint3": "Compare the two resulting strings.",
+    "approach": "Use a list as a stack for each string: normal characters are pushed and '#' removes the most recent character. Compare the final stacks.",
+    "time": "O(n + m)",
+    "space": "O(n + m)",
+    "tags": [
+      "String",
+      "Stack",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n + m) time and O(n + m) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "string"
+        },
+        {
+          "name": "second",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "decode-string": {
+    "hint2": "Read multi-digit numbers fully before '['.",
+    "hint3": "On ']' combine the previous string with the repeated current one.",
+    "approach": "Scan characters with a stack of (prefix, repeat). Digits build the repeat count, '[' pushes the current state and ']' concatenates the repeated substring.",
+    "time": "O(n * output)",
+    "space": "O(n * output)",
+    "tags": [
+      "String",
+      "Stack"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n * output) time and O(n * output) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "basic-calculator-ii": {
+    "hint2": "Multiplication and division bind tighter than addition and subtraction.",
+    "hint3": "Keep a stack of terms and reduce * or / immediately.",
+    "approach": "Maintain a stack of terms and the pending operator. On * or /, combine the top of the stack with the current number; on + or -, push the signed number. Sum the stack.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "String",
+      "Stack"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "remove-k-digits": {
+    "hint2": "Pop while the next digit is smaller and removals remain.",
+    "hint3": "Strip leading zeroes and trim remaining removals from the end.",
+    "approach": "Build an increasing stack, popping larger digits when a smaller digit arrives and k > 0. Remove leftover end digits, strip leading zeroes and return \"0\" if empty.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "String",
+      "Stack",
+      "Greedy"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "digits",
+          "type": "string"
+        },
+        {
+          "name": "k",
+          "type": "int"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "next-greater-element-ii": {
+    "hint2": "Keep a monotonic decreasing stack of candidate values.",
+    "hint3": "Resolve each position on its first pass using the stack.",
+    "approach": "Iterate from 2n - 1 down to 0 over the circular indexing. Pop values no greater than the current value; for indices in the first pass the stack top is the next greater value.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Stack",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "Single element",
+      "Nested or interleaved patterns",
+      "Inputs that fully cancel"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "basic-calculator": {
+    "hint2": "Store the previous result and sign on a stack at '('.",
+    "hint3": "Apply unary minus using the current sign.",
+    "approach": "Scan the expression tracking result, sign and current number. At '(' save the current result and sign on a stack and reset; at ')' fold the completed group back in.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Stack",
+      "String",
+      "Math"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "Single element",
+      "Nested or interleaved patterns",
+      "Inputs that fully cancel"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "sliding-window-maximum": {
+    "hint2": "Remove indices that fall out of the window.",
+    "hint3": "The front of the deque is the current window maximum.",
+    "approach": "Maintain a deque of indices whose values decrease from front to back. Drop expired indices and smaller values before adding each new index; record the front once the first window is complete.",
+    "time": "O(n)",
+    "space": "O(k)",
+    "tags": [
+      "Stack",
+      "Array",
+      "Queue",
+      "Sliding window",
+      "Heap"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(k) extra space."
+    ],
+    "edge_cases": [
+      "Empty input",
+      "Single element",
+      "Nested or interleaved patterns",
+      "Inputs that fully cancel"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        },
+        {
+          "name": "k",
+          "type": "int"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "delete-duplicates-from-sorted-list": {
+    "hint2": "Keep a value only when it differs from the last kept value.",
+    "hint3": "An empty list stays empty.",
+    "approach": "Walk the values in order and append a value only when the output is empty or its last value differs.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "linked-list-cycle": {
+    "hint2": "Position -1 means no connection.",
+    "hint3": "Check that the position is inside the list.",
+    "approach": "Return true when position is non-negative and less than the number of nodes, otherwise false.",
+    "time": "O(1)",
+    "space": "O(1)",
+    "tags": [
+      "Linked list",
+      "Hash table",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(1) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        },
+        {
+          "name": "position",
+          "type": "int"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "add-two-numbers": {
+    "hint2": "The result length may be one digit longer.",
+    "hint3": "Trim nothing except normal leading zeroes in the numeric value.",
+    "approach": "Convert each reversed-digit list to its integer value, add them, and convert the sum back to reversed digits. Zero is represented as [0].",
+    "time": "O(n + m)",
+    "space": "O(n + m)",
+    "tags": [
+      "Linked list",
+      "Math",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n + m) time and O(n + m) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "int[]"
+        },
+        {
+          "name": "second",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "reorder-list": {
+    "hint2": "Alternate taking from the front and back.",
+    "hint3": "Stop when the pointers cross.",
+    "approach": "Take values alternately from the start and the end of the input until the two indices meet or cross.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Two pointers",
+      "Stack"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "swap-nodes-in-pairs": {
+    "hint2": "Leave a final unpaired node in place.",
+    "hint3": "Swap each pair in order.",
+    "approach": "Iterate in steps of two and swap each adjacent pair, leaving the last element unchanged when the length is odd.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "partition-list": {
+    "hint2": "Append values to the correct group in order.",
+    "hint3": "Concatenate the two groups.",
+    "approach": "Scan the values and append each to the smaller-than list or the greater-or-equal list. Join the smaller group followed by the greater-or-equal group.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Two pointers"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        },
+        {
+          "name": "target",
+          "type": "int"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "reverse-nodes-in-k-group": {
+    "hint2": "Reverse only blocks with exactly k values.",
+    "hint3": "Keep any short tail in its original order.",
+    "approach": "Split the value array into chunks of k. Reverse each full chunk and append any remaining short chunk unchanged.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "values",
+          "type": "int[]"
+        },
+        {
+          "name": "k",
+          "type": "int"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "merge-k-sorted-lists": {
+    "hint2": "Every list is already sorted.",
+    "hint3": "Return one ascending array.",
+    "approach": "Flatten the list values and sort them, or repeatedly merge with a min-heap. The result is one ascending array.",
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "tags": [
+      "Linked list",
+      "Heap",
+      "Sorting"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty list",
+      "Single node",
+      "Even and odd lengths",
+      "Operations at the head and tail"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "lists",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "same-tree": {
+    "hint2": "Both missing nodes match.",
+    "hint3": "One missing and one present does not match.",
+    "approach": "Build both trees from their level-order arrays and recursively compare values, left children and right children.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Depth-first search"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "int?[]"
+        },
+        {
+          "name": "second",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "tree-preorder-traversal": {
+    "hint2": "Recurse left before right.",
+    "hint3": "Missing nodes are skipped.",
+    "approach": "Build the tree from the level-order list and append values in root-left-right order.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Depth-first search",
+      "Stack"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "binary-tree-right-side-view": {
+    "hint2": "The rightmost node of each level is visible.",
+    "hint3": "Use a queue for BFS.",
+    "approach": "Run breadth-first search, recording the last node value in each level before adding its children to the queue.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Breadth-first search",
+      "Queue"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "validate-binary-search-tree": {
+    "hint2": "Check every adjacent pair in that traversal.",
+    "hint3": "Empty trees are valid.",
+    "approach": "Build the tree, collect values with an inorder traversal and verify the sequence is strictly increasing.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Depth-first search",
+      "Binary search"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "zigzag-level-order": {
+    "hint2": "Reverse every second level.",
+    "hint3": "Use a queue and a direction flag.",
+    "approach": "Run BFS collecting one level per iteration and reverse the collected level when the direction flag is false.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Breadth-first search",
+      "Queue"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "lowest-common-ancestor-of-a-binary-tree": {
+    "hint2": "The answer is the last common value in both paths.",
+    "hint3": "Stop comparing at the first difference.",
+    "approach": "Build paths from the root to each target value, then walk both paths together until the values diverge. The last equal value is the lowest common ancestor.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Depth-first search",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        },
+        {
+          "name": "first",
+          "type": "int"
+        },
+        {
+          "name": "second",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "binary-tree-maximum-path-sum": {
+    "hint2": "Clip negative child gains to zero.",
+    "hint3": "Track the best path globally while returning the best downward gain.",
+    "approach": "Recursively compute the maximum downward gain from each node. At each node combine the node value with positive gains from both children and update the global maximum.",
+    "time": "O(n)",
+    "space": "O(h)",
+    "tags": [
+      "Binary tree",
+      "Depth-first search",
+      "Dynamic programming"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(h) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "serialize-binary-tree": {
+    "hint2": "Represent missing nodes as the text null.",
+    "hint3": "Remove trailing null tokens before joining.",
+    "approach": "Copy the level-order array, drop trailing nulls and join the remaining tokens with commas, writing null for missing nodes.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Binary tree",
+      "Breadth-first search",
+      "Queue"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty tree",
+      "Single node",
+      "Skewed trees",
+      "Nodes with one missing child"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "levelOrder",
+          "type": "int?[]"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "valid-perfect-square": {
+    "hint2": "Compare the square of the midpoint with n.",
+    "hint3": "Avoid floating-point checks if you want exactness.",
+    "approach": "Check the integer square root by binary searching or by testing whether the rounded root squared equals n.",
+    "time": "O(log n)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Math"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(log n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "n",
+          "type": "int"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "next-greatest-letter": {
+    "hint2": "If the search passes the end, wrap to index zero.",
+    "hint3": "Comparison is lexicographic on single characters.",
+    "approach": "Scan or binary search the sorted letters for the first one greater than target, wrapping to letters[0] when all are less than or equal.",
+    "time": "O(log n)",
+    "space": "O(1)",
+    "tags": [
+      "String",
+      "Array",
+      "Binary search"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(log n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty string",
+      "Single character",
+      "Repeated characters",
+      "Whitespace-only input"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "letters",
+          "type": "char[]"
+        },
+        {
+          "name": "target",
+          "type": "char"
+        }
+      ],
+      "returns": "char"
+    }
+  },
+  "search-rotated-sorted-array-ii": {
+    "hint2": "When the ends equal the middle, shrink both ends.",
+    "hint3": "Otherwise discard the non-containing sorted half.",
+    "approach": "Perform binary search while handling duplicate endpoints by narrowing both sides when they match the middle. Otherwise use the sorted half to decide the next interval.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        },
+        {
+          "name": "target",
+          "type": "int"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "find-minimum-in-rotated-array": {
+    "hint2": "If the middle is larger, the minimum is to the right.",
+    "hint3": "Otherwise the minimum is at or to the left of the middle.",
+    "approach": "Binary search with two pointers: when nums[mid] > nums[right], move left to mid + 1, otherwise move right to mid. Return the value at left.",
+    "time": "O(log n)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(log n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "search-sorted-matrix-ii": {
+    "hint2": "Move left when the current value is too large.",
+    "hint3": "Move down when it is too small.",
+    "approach": "Begin at the top-right cell and discard a row or column at each step until the target is found or the indices leave the matrix.",
+    "time": "O(rows + cols)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows + cols) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "matrix",
+          "type": "int[][]"
+        },
+        {
+          "name": "target",
+          "type": "int"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "minimum-ship-capacity": {
+    "hint2": "A candidate capacity can be checked greedily in one pass.",
+    "hint3": "Binary-search the smallest feasible capacity.",
+    "approach": "Binary search capacity. For each candidate, greedily fill days in order; if it finishes within the day limit, try smaller.",
+    "time": "O(n log sum)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log sum) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "weights",
+          "type": "int[]"
+        },
+        {
+          "name": "days",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "median-of-two-sorted-arrays": {
+    "hint2": "Binary-search the partition in the shorter array.",
+    "hint3": "The median is derived from the boundary values.",
+    "approach": "Use binary search to find a valid partition across both sorted arrays, or merge them for a simpler solution. Handle odd and even total lengths.",
+    "time": "O(log(min(m, n)))",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array",
+      "Divide and conquer"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(log(min(m, n))) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "first",
+          "type": "int[]"
+        },
+        {
+          "name": "second",
+          "type": "int[]"
+        }
+      ],
+      "returns": "double"
+    }
+  },
+  "split-array-largest-sum": {
+    "hint2": "Check a candidate limit by greedily counting subarrays.",
+    "hint3": "Binary-search the smallest feasible limit.",
+    "approach": "Binary search the answer. A candidate limit is feasible when the array can be split into at most groups subarrays each with sum no greater than the limit.",
+    "time": "O(n log sum)",
+    "space": "O(1)",
+    "tags": [
+      "Binary search",
+      "Array",
+      "Dynamic programming"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log sum) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Target below the first value",
+      "Target above the last value",
+      "Single element",
+      "Duplicate values where relevant"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        },
+        {
+          "name": "groups",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "find-center-of-star-graph": {
+    "hint2": "Compare the endpoints of the first two edges.",
+    "hint3": "For a single edge, return its first endpoint.",
+    "approach": "Count node degrees or compare the first two edges: the shared endpoint is the center. A single edge returns its first node.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Graph",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "edges",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "find-if-path-exists-in-graph": {
+    "hint2": "Breadth-first search from the source.",
+    "hint3": "Stop as soon as the destination is reached.",
+    "approach": "Build adjacency lists and run BFS from source, returning true when destination is seen and false when the search ends.",
+    "time": "O(V + E)",
+    "space": "O(V + E)",
+    "tags": [
+      "Graph",
+      "Breadth-first search",
+      "Depth-first search"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(V + E) time and O(V + E) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "count",
+          "type": "int"
+        },
+        {
+          "name": "edges",
+          "type": "int[][]"
+        },
+        {
+          "name": "source",
+          "type": "int"
+        },
+        {
+          "name": "destination",
+          "type": "int"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "course-schedule-order": {
+    "hint2": "Track indegrees and process nodes with zero prerequisites.",
+    "hint3": "Choosing the smallest ready node makes the order deterministic.",
+    "approach": "Run Kahn's topological sort with a sorted ready set. If the order contains every course, return it; otherwise a cycle prevents completion.",
+    "time": "O(V + E log V)",
+    "space": "O(V + E)",
+    "tags": [
+      "Graph",
+      "Breadth-first search",
+      "Topological sort"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(V + E log V) time and O(V + E) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "count",
+          "type": "int"
+        },
+        {
+          "name": "prerequisites",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[]"
+    }
+  },
+  "pacific-atlantic-water-flow": {
+    "hint2": "Water can flow backwards to cells of greater or equal height.",
+    "hint3": "Return the intersection of cells reachable from both oceans.",
+    "approach": "Run BFS from all Pacific border cells and from all Atlantic border cells, moving to neighbors with height at least the current height. Return the sorted intersection.",
+    "time": "O(rows * cols)",
+    "space": "O(rows * cols)",
+    "tags": [
+      "Graph",
+      "Breadth-first search",
+      "Depth-first search",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows * cols) time and O(rows * cols) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "heights",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "word-search": {
+    "hint2": "Use DFS with temporary marking so a cell is not reused.",
+    "hint3": "Backtrack by restoring the cell after exploring.",
+    "approach": "Depth-first search from every cell, matching word characters and temporarily marking visited cells until the whole word matches.",
+    "time": "O(rows * cols * 4^L)",
+    "space": "O(L)",
+    "tags": [
+      "Graph",
+      "Depth-first search",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows * cols * 4^L) time and O(L) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "board",
+          "type": "char[][]"
+        },
+        {
+          "name": "word",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "01-matrix-distances": {
+    "hint2": "Explore unvisited neighbors one step further each time.",
+    "hint3": "The distance array records the first visit.",
+    "approach": "Seed a queue with all zero cells and mark their distance zero. BFS outward to unvisited neighbors, setting distance to current plus one.",
+    "time": "O(rows * cols)",
+    "space": "O(rows * cols)",
+    "tags": [
+      "Graph",
+      "Breadth-first search",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows * cols) time and O(rows * cols) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "matrix",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "word-ladder": {
+    "hint2": "Breadth-first search finds the shortest ladder.",
+    "hint3": "Generate neighbors by substituting each letter position.",
+    "approach": "Run BFS from beginWord over dictionary words, generating all one-character mutations and tracking visited words. Return the ladder length when endWord is reached.",
+    "time": "O(N * L * 26)",
+    "space": "O(N)",
+    "tags": [
+      "Graph",
+      "Breadth-first search",
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(N * L * 26) time and O(N) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "beginWord",
+          "type": "string"
+        },
+        {
+          "name": "endWord",
+          "type": "string"
+        },
+        {
+          "name": "wordList",
+          "type": "string[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "alien-dictionary-order": {
+    "hint2": "Invalid prefix ordering makes the input impossible.",
+    "hint3": "Topological sort gives the character order.",
+    "approach": "Build a directed graph and indegrees from adjacent word pairs, detect impossible prefix cases, then run Kahn's topological sort with a sorted ready set.",
+    "time": "O(total characters + alphabet edges log alphabet)",
+    "space": "O(alphabet + edges)",
+    "tags": [
+      "Graph",
+      "Topological sort",
+      "String",
+      "Hash table"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(total characters + alphabet edges log alphabet) time and O(alphabet + edges) extra space."
+    ],
+    "edge_cases": [
+      "Disconnected graphs",
+      "Isolated nodes",
+      "Cycles",
+      "Empty or single-cell grids"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "words",
+          "type": "string[]"
+        }
+      ],
+      "returns": "string"
+    }
+  },
+  "best-multiple-trades": {
+    "hint2": "Buy at a local valley and sell at the next rise.",
+    "hint3": "Sum all positive day-to-day gains.",
+    "approach": "Add the positive difference between every consecutive pair of prices. Every upward movement contributes to the maximum profit.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Greedy",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "prices",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "lemonade-change": {
+    "hint2": "Prefer giving a 10 and a 5 as change for a 20.",
+    "hint3": "Use three 5s only when no 10 is available.",
+    "approach": "Maintain counts of 5 and 10 bills. For a 10 give a 5; for a 20 prefer a 10 plus a 5, otherwise give three 5s. Return false when change is impossible.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Greedy",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "bills",
+          "type": "int[]"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "task-scheduler": {
+    "hint2": "Arrange max-frequency tasks with gaps of cooldown.",
+    "hint3": "Fill gaps with other tasks or idle slots.",
+    "approach": "Compute the maximum frequency and how many tasks share it. The answer is the larger of the task count and (maxFreq - 1) * (cooldown + 1) + maxCount.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Greedy",
+      "Array",
+      "Hash table",
+      "Heap"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "tasks",
+          "type": "char[]"
+        },
+        {
+          "name": "cooldown",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "merge-intervals": {
+    "hint2": "Merge the next interval when it starts before the current one ends.",
+    "hint3": "Touching intervals with equal end and start merge.",
+    "approach": "Sort by start, then scan while extending the last merged interval's end whenever the next start is at most that end.",
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "tags": [
+      "Greedy",
+      "Array",
+      "Sorting"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "intervals",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "queue-reconstruction-by-height": {
+    "hint2": "People with the same height are ordered by k ascending.",
+    "hint3": "Insert each person at their k index.",
+    "approach": "Sort by height descending and k ascending, then insert each person at index k in the result list.",
+    "time": "O(n^2)",
+    "space": "O(n)",
+    "tags": [
+      "Greedy",
+      "Array",
+      "Sorting"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "people",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int[][]"
+    }
+  },
+  "boats-to-save-people": {
+    "hint2": "Pair the heaviest remaining person with the lightest if possible.",
+    "hint3": "Move two pointers inward.",
+    "approach": "Sort weights and use two pointers. If the lightest plus heaviest fits, move both; otherwise send the heaviest alone. Count each step as one boat.",
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "tags": [
+      "Greedy",
+      "Array",
+      "Two pointers",
+      "Sorting"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "people",
+          "type": "int[]"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "candy-distribution": {
+    "hint2": "Sweep left to right for increasing sequences.",
+    "hint3": "Sweep right to left for decreasing sequences and keep the larger requirement.",
+    "approach": "Initialize one candy per child. Sweep left to right adding one when ratings rise, then sweep right to left adding one when ratings fall, taking the maximum per position. Sum the result.",
+    "time": "O(n)",
+    "space": "O(n)",
+    "tags": [
+      "Greedy",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "ratings",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "minimum-refueling-stops": {
+    "hint2": "Keep available stations in a max-heap.",
+    "hint3": "Refuel from the largest available station only when needed.",
+    "approach": "Sweep stations by position, pushing fuel amounts of reachable stations into a max-heap. When fuel is insufficient, take the largest available fuel and count a stop.",
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "tags": [
+      "Greedy",
+      "Array",
+      "Heap"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n log n) time and O(n) extra space."
+    ],
+    "edge_cases": [
+      "Empty input where allowed",
+      "Single element",
+      "Ties in ordering",
+      "Boundary values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "target",
+          "type": "int"
+        },
+        {
+          "name": "startFuel",
+          "type": "int"
+        },
+        {
+          "name": "stations",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "fibonacci-number": {
+    "hint2": "Only two previous values need to be stored.",
+    "hint3": "Update both values in one loop.",
+    "approach": "Iterate from 1 to n keeping two consecutive Fibonacci values and returning the current value after n steps.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Dynamic programming",
+      "Math",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "n",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "minimum-cost-climbing-stairs": {
+    "hint2": "The top is one step beyond the last cost.",
+    "hint3": "Keep only the last two DP values.",
+    "approach": "Let dp[i] be the minimum cost to reach step i. Transition from dp[i-1] and dp[i-2] using cost[i]. The final answer is min(dp[n-1], dp[n-2]).",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Dynamic programming",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "cost",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "coin-change-combinations": {
+    "hint2": "For each coin, iterate amounts upward so it can be reused.",
+    "hint3": "dp[0] starts at one empty combination.",
+    "approach": "Use a one-dimensional dp array where dp[x] counts combinations summing to x. For each coin, add dp[x - coin] for x from coin to amount.",
+    "time": "O(coins * amount)",
+    "space": "O(amount)",
+    "tags": [
+      "Dynamic programming",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(coins * amount) time and O(amount) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "coins",
+          "type": "int[]"
+        },
+        {
+          "name": "amount",
+          "type": "int"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "longest-palindromic-subsequence": {
+    "hint2": "If they match, add two to the inner range's answer.",
+    "hint3": "Otherwise drop one end and take the larger result.",
+    "approach": "Fill a 2D interval dp table. Matching endpoints extend the inner palindrome by two; otherwise take the best of skipping either endpoint.",
+    "time": "O(n^2)",
+    "space": "O(n^2)",
+    "tags": [
+      "Dynamic programming",
+      "String"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^2) time and O(n^2) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "unique-paths-with-obstacles": {
+    "hint2": "Each open cell receives paths from above and from the left.",
+    "hint3": "Start at one for the top-left if it is open.",
+    "approach": "Fill a 2D dp grid row by row. Blocked cells add zero; other cells sum their top and left neighbors, with dp[0][0] = 1 when open.",
+    "time": "O(rows * cols)",
+    "space": "O(rows * cols)",
+    "tags": [
+      "Dynamic programming",
+      "Array",
+      "Matrix"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(rows * cols) time and O(rows * cols) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "grid",
+          "type": "int[][]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "maximum-product-subarray": {
+    "hint2": "Track both the current maximum and minimum product.",
+    "hint3": "Update the global best from the current maximum.",
+    "approach": "Maintain the maximum and minimum product ending at each position. For each new value, compute candidates from the previous max, previous min and value itself.",
+    "time": "O(n)",
+    "space": "O(1)",
+    "tags": [
+      "Dynamic programming",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n) time and O(1) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  },
+  "regular-expression-matching": {
+    "hint2": "A '*' can match zero occurrences or one more of the preceding element.",
+    "hint3": "Match literal characters and '.' directly.",
+    "approach": "Fill a 2D boolean dp table. Handle the empty-pattern base for '*', then transition by matching a single character or skipping/extending a '*' group.",
+    "time": "O(m * n)",
+    "space": "O(m * n)",
+    "tags": [
+      "Dynamic programming",
+      "String",
+      "Recursion"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(m * n) time and O(m * n) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "pattern",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  },
+  "burst-balloons": {
+    "hint2": "Add virtual boundary balloons with value one.",
+    "hint3": "Interval DP combines left and right subproblems.",
+    "approach": "Use interval DP on a padded array with 1 at both ends. For each interval, try each balloon as the last one burst and combine its coin value with both subintervals.",
+    "time": "O(n^3)",
+    "space": "O(n^2)",
+    "tags": [
+      "Dynamic programming",
+      "Array"
+    ],
+    "constraints": [
+      "Inputs follow the parameter names and types shown in the function signature.",
+      "All test cases are chosen to fit the stated time complexity within the runner timeout.",
+      "Target complexity: O(n^3) time and O(n^2) extra space."
+    ],
+    "edge_cases": [
+      "Empty or zero-size input",
+      "Base cases (0 or 1)",
+      "Unreachable states",
+      "Negative values"
+    ],
+    "signature": {
+      "params": [
+        {
+          "name": "nums",
+          "type": "int[]"
+        }
+      ],
+      "returns": "int"
+    }
+  }
+}
