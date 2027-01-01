@@ -1,7 +1,16 @@
 import { CODING_LAB_PROBLEMS, type PracticeLanguage, type PracticeProblem, type PracticeTest } from './codingLabProblems';
-import { CODING_LAB_DETAILS, type CodingLabProblemDetails } from './codingLabDetails';
+import { CODING_LAB_DETAILS, type CodingLabProblemDetails, type PracticeSignature } from './codingLabDetails';
 
 export const CODING_API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+export type ServerCodeLanguage = 'python' | 'java' | 'cpp';
+
+export function serverLanguage(language: PracticeLanguage): ServerCodeLanguage | null {
+  if (language === 'Python') return 'python';
+  if (language === 'Java') return 'java';
+  if (language === 'C++') return 'cpp';
+  return null;
+}
 
 export type CodingLabOutcome = {
   index?: number;
@@ -21,6 +30,7 @@ export type ServerProblemSummary = {
   difficulty: string;
   function_name: string;
   parameters: string;
+  signature: PracticeSignature;
   tags: string[];
   time_complexity: string;
   hints_total: number;
@@ -250,14 +260,14 @@ export const codingApi = {
   getHint: (token: string, problemId: string, index: number, signal?: AbortSignal) => codingRequest<CodingLabHintResponse>(
     `/coding-lab/problems/${encodeURIComponent(problemId)}/hints/${index}`, token, { signal }),
 
-  runPython: (token: string, problemId: string, code: string, signal?: AbortSignal) => codingRequest<CodingLabRunResponse>(
+  runCode: (token: string, problemId: string, language: ServerCodeLanguage, code: string, signal?: AbortSignal) => codingRequest<CodingLabRunResponse>(
     `/coding-lab/problems/${encodeURIComponent(problemId)}/run`, token, {
-      method: 'POST', body: { language: 'python', code }, signal, timeoutMs: 25000,
+      method: 'POST', body: { language, code }, signal, timeoutMs: 25000,
     }),
 
-  submitPython: (token: string, problemId: string, code: string, signal?: AbortSignal) => codingRequest<CodingLabSubmitResponse>(
+  submitCode: (token: string, problemId: string, language: ServerCodeLanguage, code: string, signal?: AbortSignal) => codingRequest<CodingLabSubmitResponse>(
     `/coding-lab/problems/${encodeURIComponent(problemId)}/submit`, token, {
-      method: 'POST', body: { language: 'python', code }, signal, timeoutMs: 30000,
+      method: 'POST', body: { language, code }, signal, timeoutMs: 30000,
     }),
 
   listSubmissions: (token: string, query: {
@@ -309,6 +319,7 @@ export function localProblemSummary(problem: PracticeProblem, solvedIds: string[
     difficulty: problem.difficulty,
     function_name: problem.functionName,
     parameters: problem.parameters,
+    signature: problem.signature,
     tags: detail?.details.tags || [problem.topic],
     time_complexity: detail?.details.time_complexity || '',
     hints_total: detail?.hints.length || 1,
@@ -439,11 +450,13 @@ const PY_WORKER_SOURCE = [
 type WorkerRecord = { worker: Worker; url: string };
 type WorkerMessage = { id: number; ready?: boolean; actuals?: unknown[]; error?: string };
 
+type LocalLanguage = 'JavaScript' | 'Python';
+
 export class LocalCodeRunner {
-  private workers: Partial<Record<PracticeLanguage, WorkerRecord>> = {};
+  private workers: Partial<Record<LocalLanguage, WorkerRecord>> = {};
   private runId = 0;
 
-  private workerFor(language: PracticeLanguage): WorkerRecord {
+  private workerFor(language: LocalLanguage): WorkerRecord {
     const existing = this.workers[language];
     if (existing) return existing;
     const source = language === 'Python' ? PY_WORKER_SOURCE : JS_WORKER_SOURCE;
@@ -454,7 +467,7 @@ export class LocalCodeRunner {
     return record;
   }
 
-  private terminate(language: PracticeLanguage) {
+  private terminate(language: LocalLanguage) {
     const record = this.workers[language];
     if (!record) return;
     record.worker.terminate();
@@ -470,6 +483,9 @@ export class LocalCodeRunner {
     signal?: AbortSignal,
   ): Promise<unknown[]> {
     if (signal?.aborted) return Promise.reject(new CodingApiError('Request cancelled.', 0, 'ABORTED', { aborted: true }));
+    if (language !== 'JavaScript' && language !== 'Python') {
+      return Promise.reject(new CodingApiError(`${language} requires the server runner and has no local fallback.`, 0, 'LOCAL_UNSUPPORTED'));
+    }
     const record = this.workerFor(language);
     const id = ++this.runId;
     return new Promise((resolve, reject) => {
@@ -534,6 +550,6 @@ export class LocalCodeRunner {
   }
 
   dispose() {
-    (Object.keys(this.workers) as PracticeLanguage[]).forEach((language) => this.terminate(language));
+    (['JavaScript', 'Python'] as const).forEach((language) => this.terminate(language));
   }
 }
