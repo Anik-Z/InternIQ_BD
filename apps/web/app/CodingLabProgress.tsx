@@ -46,6 +46,13 @@ function statusTone(status: string): string {
   return 'pill pill-amber';
 }
 
+function languageLabel(language: string): string {
+  if (language === 'cpp') return 'C++';
+  if (language === 'python') return 'Python';
+  if (language === 'java') return 'Java';
+  return language;
+}
+
 function formatDate(value: string | null): string {
   if (!value) return 'Just now';
   const date = new Date(value);
@@ -178,7 +185,7 @@ export default function CodingLabProgressPanel({
             <p className="mt-1 text-[11px] text-slate-500">
               {serverOffline
                 ? 'Server progress is unavailable; showing solved problems cached on this browser.'
-                : 'Accepted Python submissions are saved on the server; local JavaScript practice counts until synced.'}
+                : 'Accepted server-run submissions (Python, Java, C++) are saved on the server; local JavaScript practice counts until synced.'}
             </p>
           </div>
           <button type="button" className="secondary-btn" onClick={refreshAll} disabled={progressLoading || historyLoading}>
@@ -224,7 +231,7 @@ export default function CodingLabProgressPanel({
               {serverOffline ? 'Local fallback' : progressLoading ? 'Syncing…' : 'Server connected'}
             </div>
             <div className="mt-1 text-[10px] text-slate-500">
-              {serverOffline ? 'Drafts and local solved state stay in this browser.' : 'Python submissions persist to your account.'}
+              {serverOffline ? 'Drafts and local solved state stay in this browser.' : 'Server-run submissions persist to your account.'}
             </div>
           </div>
         </div>
@@ -280,7 +287,7 @@ export default function CodingLabProgressPanel({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-display text-sm font-extrabold">Submission history</h3>
-            <p className="mt-1 text-[10px] text-slate-500">Server-persisted Python submissions, newest first. Hidden test inputs and outputs are never stored in history.</p>
+            <p className="mt-1 text-[10px] text-slate-500">Server-persisted coding submissions (Python, Java, C++), newest first. Hidden test inputs and outputs are never stored in history.</p>
           </div>
           <select
             aria-label="Filter submissions by status"
@@ -317,7 +324,7 @@ export default function CodingLabProgressPanel({
             )}
             {history && history.items.length === 0 && (
               <div className="mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-[11px] text-slate-500">
-                No submissions match this filter yet. Submit a Python solution from the practice tab to see it here.
+                No submissions match this filter yet. Submit a Python, Java or C++ solution from the practice tab to see it here.
               </div>
             )}
             {history && history.items.length > 0 && (
