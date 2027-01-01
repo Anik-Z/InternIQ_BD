@@ -1,7 +1,7 @@
 """Coding practice lab submissions.
 
-Adds the ``coding_lab_submissions`` table for server-persisted Python practice
-submissions. Revision is guarded with table/index inspection so it can be
+Adds the ``coding_lab_submissions`` table for server-persisted practice
+submissions (Python, Java and C++). Revision is guarded with table/index inspection so it can be
 re-applied safely against partially migrated databases.
 
 Revision ID: 0013_coding_lab_submissions
