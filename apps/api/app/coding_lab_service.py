@@ -54,7 +54,7 @@ def filter_problems(
     status: str = "",
     solved_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Filter the immutable catalog in memory (100 items, deterministic order)."""
+    """Filter the immutable catalog in memory (180 items, deterministic order)."""
     solved = solved_ids or set()
     needle = _normalize(search)
     topic_key = _normalize(topic)
@@ -98,6 +98,7 @@ def problem_summary(
         "difficulty": row["difficulty"],
         "function_name": row["function_name"],
         "parameters": row["parameters"],
+        "signature": dict(row.get("signature") or {}),
         "tags": list(details.get("tags") or []),
         "time_complexity": details.get("time_complexity", ""),
         "hints_total": len(row.get("hints") or []),
