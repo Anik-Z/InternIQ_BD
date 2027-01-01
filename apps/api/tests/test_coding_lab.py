@@ -43,10 +43,18 @@ PAIR_SUM_WRONG = "def pairSum(nums, target):\n    return []\n"
 
 def test_catalog_enrichment_complete_for_all_problems():
     rows = catalog()
-    assert len(rows) == 100
+    assert len(rows) == 180
     ids = {row['id'] for row in rows}
-    assert len(ids) == 100
+    assert len(ids) == 180
+    assert sum(1 for row in rows if row['difficulty'] == 'Easy') == 52
+    assert sum(1 for row in rows if row['difficulty'] == 'Medium') == 88
+    assert sum(1 for row in rows if row['difficulty'] == 'Hard') == 40
+    assert sum(len(row['tests']) for row in rows) == 506
     for row in rows:
+        assert row['function_name'] and row['parameters']
+        signature = row['signature']
+        assert signature['params'] and len(signature['params']) == len(row['parameters'].split(','))
+        assert signature['returns']
         assert len(row['hints']) >= 3 and all(len(hint) > 10 for hint in row['hints'])
         assert row['examples'] and len(row['examples']) <= 2
         assert row['tests'] and len(row['tests']) >= len(row['examples'])
@@ -75,9 +83,9 @@ def test_catalog_pagination_filters_and_hidden_tests():
         first = client.get('/api/v1/coding-lab/problems?page=1&page_size=10', headers=headers)
         assert first.status_code == 200, first.text
         payload = first.json()
-        assert payload['meta']['total'] == 100
-        assert payload['meta']['total_problems'] == 100
-        assert payload['meta']['pages'] == 10
+        assert payload['meta']['total'] == 180
+        assert payload['meta']['total_problems'] == 180
+        assert payload['meta']['pages'] == 18
         assert len(payload['items']) == 10
         assert payload['meta']['topics'] == [
             'Arrays', 'Strings', 'Hash maps', 'Stacks', 'Linked lists',
@@ -102,6 +110,13 @@ def test_catalog_pagination_filters_and_hidden_tests():
         body = detail.json()
         assert body['title'] == 'Pair Sum Indices'
         assert len(body['examples']) == 2
+        assert body['signature'] == {
+            'params': [
+                {'name': 'nums', 'type': 'int[]'},
+                {'name': 'target', 'type': 'int'},
+            ],
+            'returns': 'int[]',
+        }
         assert body['hints_total'] == 3
         assert body['details']['approach']
         assert body['details']['time_complexity'] == 'O(n)'
@@ -190,6 +205,109 @@ def test_python_run_execution_and_disabled_fallback(monkeypatch):
         assert progress['monthly_submissions']['used'] == 0
 
 
+def test_java_and_cpp_language_contracts_and_persistence(monkeypatch):
+    fake_available = {
+        'enabled': True, 'ok': True,
+        'results': [{'passed': True, 'error': None, 'actual': [0, 1]},
+                    {'passed': True, 'error': None, 'actual': [1, 2]},
+                    {'passed': True, 'error': None, 'actual': []}],
+        'passed': 3, 'total': 3, 'error': None, 'detail': '',
+        'timed_out': False, 'runner': 'java', 'runtime_ms': 12,
+    }
+    java_code = (
+        'class Solution {\n'
+        '    public int[] pairSum(int[] nums, int target) { return new int[]{}; }\n'
+        '}'
+    )
+    cpp_code = (
+        'class Solution {\n'
+        'public:\n'
+        '    vector<int> pairSum(vector<int> nums, int target) { return {}; }\n'
+        '};'
+    )
+    with TestClient(app) as client:
+        _body, headers = _register(client, label='Compiled')
+        monkeypatch.setenv('CODE_RUNNER_ENABLED', 'true')
+
+        # Unknown languages are rejected by schema validation; JavaScript stays browser-local.
+        invalid_language = client.post('/api/v1/coding-lab/problems/pair-sum-indices/run', headers=headers, json={
+            'language': 'ruby', 'code': 'def pairSum(nums, target); []; end'})
+        assert invalid_language.status_code == 422
+        javascript = client.post('/api/v1/coding-lab/problems/pair-sum-indices/submit', headers=headers, json={
+            'language': 'javascript', 'code': 'function pairSum() { return []; }'})
+        assert javascript.status_code == 400
+
+        # Temporary availability failures are explicit 503s and persist nothing.
+        unavailable = {
+            'enabled': True, 'ok': False, 'results': [], 'passed': 0, 'total': 3,
+            'error': 'runner_unavailable', 'detail': 'Compiler is not installed on this server',
+            'timed_out': False, 'runner': 'cpp', 'runtime_ms': 0,
+        }
+        monkeypatch.setattr(main_module, 'run_cpp_tests', lambda *args, **kwargs: dict(unavailable))
+        cpp_unavailable = client.post('/api/v1/coding-lab/problems/pair-sum-indices/submit', headers=headers, json={
+            'language': 'cpp', 'code': cpp_code})
+        assert cpp_unavailable.status_code == 503, cpp_unavailable.text
+        assert cpp_unavailable.json()['detail']['code'] == 'CODE_RUNNER_UNAVAILABLE'
+        assert client.get('/api/v1/coding-lab/submissions', headers=headers).json()['total'] == 0
+
+        # Java execution path dispatches to the Java runner with the typed signature.
+        captured = {}
+
+        def fake_java(code, function_name, signature, tests, *, include_actual=False):
+            captured.update({
+                'code': code, 'function_name': function_name,
+                'signature': signature, 'tests': tests, 'include_actual': include_actual,
+            })
+            result = dict(fake_available)
+            if include_actual:
+                result['results'] = fake_available['results'][:2]
+                result['passed'] = 2
+                result['total'] = 2
+            return result
+
+        monkeypatch.setattr(main_module, 'run_java_tests', fake_java)
+        java_run = client.post('/api/v1/coding-lab/problems/pair-sum-indices/run', headers=headers, json={
+            'language': 'java', 'code': java_code})
+        assert java_run.status_code == 200, java_run.text
+        run_body = java_run.json()
+        assert run_body['language'] == 'java' and run_body['status'] == 'accepted'
+        assert run_body['passed'] == 2 and run_body['total'] == 2
+        assert run_body['outcomes'][0]['actual'] == [0, 1]
+        assert captured['function_name'] == 'pairSum'
+        assert captured['include_actual'] is True
+        assert len(captured['tests']) == 2
+        assert captured['signature']['returns'] == 'int[]'
+
+        java_submit = client.post('/api/v1/coding-lab/problems/pair-sum-indices/submit', headers=headers, json={
+            'language': 'java', 'code': java_code})
+        assert java_submit.status_code == 200, java_submit.text
+        submit_body = java_submit.json()
+        assert submit_body['language'] == 'java'
+        assert submit_body['status'] == 'accepted' and submit_body['solved'] is True
+        assert set(submit_body['results'][0].keys()) == {'passed', 'error'}
+        assert captured['include_actual'] is False
+        assert len(captured['tests']) == 3
+        submission_id = submit_body['submission']['id']
+
+        detail = client.get(f'/api/v1/coding-lab/submissions/{submission_id}', headers=headers).json()
+        assert detail['language'] == 'java'
+        assert detail['code'] == java_code
+        history = client.get('/api/v1/coding-lab/submissions?page_size=5', headers=headers).json()
+        assert history['items'][0]['language'] == 'java'
+
+        # C++ disabled runner returns runner_disabled and never persists or charges quota.
+        monkeypatch.setenv('CODE_RUNNER_ENABLED', 'false')
+        cpp_disabled = client.post('/api/v1/coding-lab/problems/pair-sum-indices/submit', headers=headers, json={
+            'language': 'cpp', 'code': cpp_code})
+        assert cpp_disabled.status_code == 200, cpp_disabled.text
+        disabled_body = cpp_disabled.json()
+        assert disabled_body['language'] == 'cpp'
+        assert disabled_body['enabled'] is False and disabled_body['status'] == 'runner_disabled'
+        assert disabled_body['submission'] is None
+        progress = client.get('/api/v1/coding-lab/progress', headers=headers).json()
+        assert progress['monthly_submissions']['used'] == 1
+
+
 def test_timeout_is_sanitized(monkeypatch):
     with TestClient(app) as client:
         _body, headers = _register(client)
@@ -232,7 +350,7 @@ def test_submissions_progress_and_quota(monkeypatch):
         assert accepted.status_code == 200, accepted.text
         accepted_body = accepted.json()
         assert accepted_body['status'] == 'accepted' and accepted_body['solved'] is True
-        assert accepted_body['progress'] == {'solved_count': 1, 'total_problems': 100}
+        assert accepted_body['progress'] == {'solved_count': 1, 'total_problems': 180}
         submission_id = accepted_body['submission']['id']
 
         # Submitting again (even wrong) keeps solved status derived from accepted submissions.
@@ -272,9 +390,9 @@ def test_submissions_progress_and_quota(monkeypatch):
         assert progress['monthly_submissions'] == {
             'plan_code': 'free', 'limit': 60, 'used': 3, 'remaining': 57}
         topics = {row['topic']: row for row in progress['by_topic']}
-        assert topics['Arrays']['solved'] == 1 and topics['Arrays']['total'] == 11
+        assert topics['Arrays']['solved'] == 1 and topics['Arrays']['total'] == 19
         difficulty = {row['difficulty']: row for row in progress['by_difficulty']}
-        assert difficulty['Easy']['total'] == 30
+        assert difficulty['Easy']['total'] == 52
         assert len(progress['recent_submissions']) == 3
 
         solved_list = client.get('/api/v1/coding-lab/problems?status=solved', headers=headers).json()
@@ -285,7 +403,7 @@ def test_submissions_progress_and_quota(monkeypatch):
         assert solved_list['items'][0]['accepted'] == 1
         unsolved_arrays = client.get(
             '/api/v1/coding-lab/problems?status=unsolved&topic=Arrays', headers=headers).json()
-        assert unsolved_arrays['meta']['total'] == 10
+        assert unsolved_arrays['meta']['total'] == 18
 
         # Server-side quota enforced through check_entitlement.
         monkeypatch.setitem(PLANS['free']['entitlements'], 'coding_submissions_per_month', 3)
