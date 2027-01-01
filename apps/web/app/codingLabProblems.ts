@@ -1,5 +1,7 @@
-export type PracticeLanguage = 'JavaScript' | 'Python';
-export type PracticeTest = { args: unknown[]; expected: unknown };
+import { CODING_LAB_SIGNATURES, type PracticeSignature } from './codingLabDetails';
+
+export type PracticeLanguage = 'JavaScript' | 'Python' | 'Java' | 'C++';
+export type PracticeTest = { args: unknown[]; expected: unknown; explanation?: string };
 export type PracticeProblem = {
   id: string;
   title: string;
@@ -10,9 +12,12 @@ export type PracticeProblem = {
   prompt: string;
   hint: string;
   tests: PracticeTest[];
+  signature: PracticeSignature;
 };
 
-type ProblemSeed = Omit<PracticeProblem, 'id' | 'difficulty'>;
+type SeedInput = Omit<PracticeProblem, 'id' | 'difficulty' | 'signature'> & {
+  difficulty?: PracticeProblem['difficulty'];
+};
 
 const test = (args: unknown[], expected: unknown): PracticeTest => ({ args, expected });
 const seed = (
@@ -23,9 +28,10 @@ const seed = (
   prompt: string,
   hint: string,
   tests: PracticeTest[],
-): ProblemSeed => ({ title, topic, functionName, parameters, prompt, hint, tests });
+  difficulty?: PracticeProblem['difficulty'],
+): SeedInput => ({ title, topic, functionName, parameters, prompt, hint, tests, ...(difficulty ? { difficulty } : {}) });
 
-const seeds: ProblemSeed[] = [
+const seeds: SeedInput[] = [
   seed('Pair Sum Indices', 'Arrays', 'pairSum', 'nums, target', 'Return the two distinct indices whose values add to target. Return an empty list if no pair exists.', 'Remember values already seen and the index where each first appeared.', [test([[2, 7, 11, 15], 9], [0, 1]), test([[3, 2, 4], 6], [1, 2]), test([[1, 5], 10], [])]),
   seed('Best Single Trade', 'Arrays', 'bestTrade', 'prices', 'Return the largest profit from one buy followed later by one sell. Return zero when no profit is possible.', 'Keep the lowest earlier price while scanning once.', [test([[7, 1, 5, 3, 6, 4]], 5), test([[7, 6, 4, 3, 1]], 0)]),
   seed('Maximum Contiguous Sum', 'Arrays', 'maxContiguousSum', 'nums', 'Find the greatest sum of any non-empty contiguous slice.', 'At each position decide whether to extend the current slice or begin again.', [test([[-2, 1, -3, 4, -1, 2, 1, -5, 4]], 6), test([[5, 4, -1, 7, 8]], 23)]),
@@ -128,22 +134,186 @@ const seeds: ProblemSeed[] = [
   seed('Digit Message Count', 'Dynamic programming', 'digitMessageCount', 'digits', 'Digits map from 1 to 26. Return the number of ways to decode the full string; a leading zero or invalid zero placement has no decoding.', 'A one-digit choice and a valid two-digit choice contribute from earlier positions.', [test(['12'], 2), test(['226'], 3), test(['06'], 0), test(['11106'], 2)]),
 ];
 
+const TOPIC_ORDER = [
+  'Arrays', 'Strings', 'Hash maps', 'Stacks', 'Linked lists',
+  'Trees', 'Binary search', 'Graphs', 'Greedy', 'Dynamic programming',
+];
+// >>> generated extra problems (scripts/generate-coding-lab-extra.py)
+const extraSeeds: SeedInput[] = [
+  seed("Remove Element Count", "Arrays", "removeElementCount", "nums, val", "Return how many values in nums are not equal to val.", "Count values while scanning once.", [test([[3,2,2,3],3], 2), test([[0,1,2,2,3,0,4,2],2], 5), test([[],0], 0)], "Easy"),
+  seed("Merge Sorted Arrays", "Arrays", "mergeSortedArrays", "first, second", "Merge two ascending arrays into one ascending array and return it.", "Both inputs are already sorted.", [test([[1,2,3],[2,5,6]], [1,2,2,3,5,6]), test([[],[0]], [0]), test([[-3,-1],[-2,4]], [-3,-2,-1,4])], "Easy"),
+  seed("Plus One Digits", "Arrays", "plusOneDigits", "digits", "A non-negative integer is stored as digits most-significant first. Add one and return the resulting digit array.", "Start the carry from the last digit.", [test([[1,2,3]], [1,2,4]), test([[9,9]], [1,0,0]), test([[0]], [1])], "Easy"),
+  seed("Summary Ranges", "Arrays", "summaryRanges", "nums", "Given a sorted array of unique integers, return its ranges as strings. A range is \"a->b\" when consecutive, otherwise \"a\".", "Scan consecutive numbers while they increase by exactly one.", [test([[0,1,2,4,5,7]], ["0->2","4->5","7"]), test([[0,2,3,4,6,8,9]], ["0","2->4","6","8->9"]), test([[]], [])], "Medium"),
+  seed("Rotate Square Matrix", "Arrays", "rotateMatrix", "matrix", "Rotate an n x n matrix 90 degrees clockwise and return the rotated matrix.", "The cell at row r, column c moves to column n-1-r and row c.", [test([[[1,2,3],[4,5,6],[7,8,9]]], [[7,4,1],[8,5,2],[9,6,3]]), test([[[1,2],[3,4]]], [[3,1],[4,2]]), test([[[5]]], [[5]])], "Medium"),
+  seed("Set Matrix Zeroes", "Arrays", "setMatrixZeroes", "matrix", "If a cell is zero, set its entire row and column to zero. Return the resulting matrix.", "Record which rows and columns contain a zero before modifying anything.", [test([[[1,1,1],[1,0,1],[1,1,1]]], [[1,0,1],[0,0,0],[1,0,1]]), test([[[0,1,2,0],[3,4,5,2],[1,3,1,5]]], [[0,0,0,0],[0,4,5,0],[0,3,1,0]]), test([[[1,2],[3,4]]], [[1,2],[3,4]])], "Medium"),
+  seed("First Missing Positive", "Arrays", "firstMissingPositive", "nums", "Return the smallest positive integer that is not present in nums.", "Only values from 1 through n matter for an array of length n.", [test([[1,2,0]], 3), test([[3,4,-1,1]], 2), test([[7,8,9,11,12]], 1)], "Hard"),
+  seed("Trapping Rain Water", "Arrays", "trapRainWater", "heights", "Given non-negative bar heights, return how many units of rain water can be trapped after raining.", "Each position holds water up to the smaller of the highest wall on its left and right.", [test([[0,1,0,2,1,0,1,3,2,1,2,1]], 6), test([[4,2,0,3,2,5]], 9), test([[]], 0)], "Hard"),
+  seed("Length of Last Word", "Strings", "lastWordLength", "text", "Return the length of the last word in text. Words are separated by spaces and trailing spaces should be ignored.", "Trim trailing spaces first.", [test(["Hello World"], 5), test(["   fly me   to   the moon  "], 4), test(["luffy is still joyboy"], 6)], "Easy"),
+  seed("Find First Occurrence", "Strings", "strStrIndex", "haystack, needle", "Return the first index where needle occurs in haystack, or -1 when it does not occur.", "Try each possible starting index of haystack.", [test(["sadbutsad","sad"], 0), test(["leetcode","leeto"], -1), test(["hello","ll"], 2)], "Easy"),
+  seed("Roman Numeral Value", "Strings", "romanToInt", "text", "Convert a valid Roman numeral string to its integer value.", "Each symbol has a fixed value.", [test(["III"], 3), test(["LVIII"], 58), test(["MCMXCIV"], 1994)], "Easy"),
+  seed("Longest Palindromic Substring", "Strings", "longestPalindromicSubstring", "text", "Return the longest palindromic substring of text. If several have the same maximum length, return the one that starts earliest.", "Expand around every center, including between two characters.", [test(["babad"], "bab"), test(["cbbd"], "bb"), test(["a"], "a"), test(["ac"], "a")], "Medium"),
+  seed("Zigzag Conversion", "Strings", "zigzagConvert", "text, rows", "Write text in a zigzag pattern across the given number of rows and return it read row by row.", "Track the current row and the direction of movement.", [test(["PAYPALISHIRING",3], "PAHNAPLSIIGYIR"), test(["PAYPALISHIRING",4], "PINALSIGYAHRPI"), test(["A",1], "A")], "Medium"),
+  seed("String to Integer", "Strings", "stringToInteger", "text", "Parse text as a 32-bit signed integer: skip leading spaces, accept an optional sign, read initial digits and clamp to the 32-bit range.", "Strip leading whitespace and read one optional sign.", [test(["42"], 42), test(["   -42"], -42), test(["4193 with words"], 4193), test(["words and 987"], 0), test(["-91283472332"], -2147483648)], "Medium"),
+  seed("Minimum Window Substring", "Strings", "minimumWindowSubstring", "text, target", "Return the shortest substring of text containing every character of target with the required frequencies. Return an empty string when none exists.", "Use a sliding window with a frequency map of target.", [test(["ADOBECODEBANC","ABC"], "BANC"), test(["a","a"], "a"), test(["a","aa"], "")], "Hard"),
+  seed("Longest Valid Parentheses", "Strings", "longestValidParentheses", "text", "Return the length of the longest well-formed parentheses substring of text.", "A stack of indices can mark the start of the current valid run.", [test(["(()"], 2), test([")()())"], 4), test([""], 0)], "Hard"),
+  seed("Majority Element", "Hash maps", "majorityElement", "nums", "Return the value that appears more than half the time in nums.", "Count every value's frequency.", [test([[3,2,3]], 3), test([[2,2,1,1,1,2,2]], 2), test([[1]], 1)], "Easy"),
+  seed("Ransom Note", "Hash maps", "canConstructRansomNote", "ransom, magazine", "Return true when every letter of ransom (with multiplicity) can be cut out of magazine.", "Count letters in magazine.", [test(["a","b"], false), test(["aa","ab"], false), test(["aa","aab"], true)], "Easy"),
+  seed("Four Sum Count", "Hash maps", "fourSumCount", "first, second, third, fourth", "Return the number of index quadruples (i, j, k, l) such that first[i] + second[j] + third[k] + fourth[l] equals zero.", "Split the four arrays into two pairs.", [test([[1,2],[-2,-1],[-1,2],[0,2]], 2), test([[0],[0],[0],[0]], 1), test([[1],[2],[3],[4]], 0)], "Medium"),
+  seed("Contiguous Balanced Binary Array", "Hash maps", "findMaxLengthBinary", "nums", "Given a binary array, return the maximum length of a contiguous subarray with an equal number of zeroes and ones.", "Treat zero as -1 and one as +1.", [test([[0,1]], 2), test([[0,1,0]], 2), test([[0,0,1,0,1,1,0]], 6), test([[0,1,0,1]], 4)], "Medium"),
+  seed("Top K Frequent Words", "Hash maps", "topKFrequentWords", "words, k", "Return the k most frequent words ordered by frequency descending and then alphabetically ascending for ties.", "Count each word's frequency.", [test([["i","love","leetcode","i","love","coding"],2], ["i","love"]), test([["the","day","is","sunny","the","the","the","sunny","is","is"],4], ["the","is","sunny","day"]), test([["a","b","c"],2], ["a","b"])], "Medium"),
+  seed("Find All Anagrams", "Hash maps", "findAnagramIndices", "text, pattern", "Return the starting indices of all substrings of text that are anagrams of pattern.", "Every candidate window has the same length as pattern.", [test(["cbaebabacd","abc"], [0,6]), test(["abab","ab"], [0,1,2]), test(["a","b"], [])], "Medium"),
+  seed("Substring with All Words", "Hash maps", "findSubstring", "text, words", "Return every starting index of a substring that is a concatenation of all words in words exactly once, in any order.", "All words have the same length.", [test(["barfoothefoobarman",["foo","bar"]], [0,9]), test(["wordgoodgoodgoodbestword",["word","good","best","word"]], []), test(["barfoofoobarthefoobarman",["bar","foo","the"]], [6,9,12])], "Hard"),
+  seed("Max Points on a Line", "Hash maps", "maxPointsOnLine", "points", "Given integer points, return the maximum number of points that lie on one straight line.", "Two points share a line with the current point when their reduced slopes match.", [test([[[1,1],[2,2],[3,3]]], 3), test([[[1,1],[3,2],[5,3],[4,1],[2,3],[1,4]]], 4), test([[[0,0]]], 1)], "Hard"),
+  seed("Baseball Game", "Stacks", "calPoints", "operations", "Evaluate baseball-game operations: an integer scores that value, C cancels the previous score, D doubles the previous score and + adds the previous two scores. Return the final sum.", "Keep a stack of valid round scores.", [test([["5","2","C","D","+"]], 30), test([["5","-2","4","C","D","9","+","+"]], 27), test([["1"]], 1)], "Easy"),
+  seed("Backspace String Compare", "Strings", "backspaceCompare", "first, second", "Return true when two strings are equal after applying '#' backspace characters to each.", "Build the final string for each input.", [test(["ab#c","ad#c"], true), test(["ab##","c#d#"], true), test(["a#c","b"], false), test(["a##c","#a#c"], true)], "Easy"),
+  seed("Decode String", "Strings", "decodeString", "text", "Decode a string where k[encoded] repeats the encoded substring k times and brackets may be nested.", "Use a stack for previously built strings and repeat counts.", [test(["3[a]2[bc]"], "aaabcbc"), test(["3[a2[c]]"], "accaccacc"), test(["2[abc]3[cd]ef"], "abcabccdcdcdef")], "Medium"),
+  seed("Basic Calculator II", "Strings", "calculateExpression", "text", "Evaluate an arithmetic expression containing non-negative integers and +, -, * and / with no parentheses. Division truncates toward zero.", "Parse multi-digit numbers token by token.", [test(["3+2*2"], 7), test([" 3/2 "], 1), test([" 3+5 / 2 "], 5), test(["14-3/2"], 13)], "Medium"),
+  seed("Remove K Digits", "Strings", "removeKDigits", "digits, k", "Remove k digits from the string digits to produce the smallest possible non-negative integer. Return the result as a string without leading zeroes.", "A monotonic stack removes larger leading digits greedily.", [test(["1432219",3], "1219"), test(["10200",1], "200"), test(["10",2], "0"), test(["9",1], "0")], "Medium"),
+  seed("Next Greater Element II", "Stacks", "nextGreaterElementsCircular", "nums", "For each element in a circular array, return the next strictly greater value scanning forward, or -1 when none exists.", "Scan the array twice to simulate the circle.", [test([[1,2,1]], [2,-1,2]), test([[1,2,3,4,3]], [2,3,4,-1,4]), test([[5,4,3,2,1]], [-1,5,5,5,5])], "Medium"),
+  seed("Basic Calculator", "Stacks", "calculateBasic", "text", "Evaluate an arithmetic expression with non-negative integers, +, -, parentheses and spaces.", "Parentheses reset the current result and sign until ')' arrives.", [test(["1 + 1"], 2), test([" 2-1 + 2 "], 3), test(["(1+(4+5+2)-3)+(6+8)"], 23), test(["2-(5-6)"], 3)], "Hard"),
+  seed("Sliding Window Maximum", "Stacks", "slidingWindowMaximum", "nums, k", "Return the maximum value in every contiguous window of length k as it slides across nums.", "Use a deque of indices with decreasing values.", [test([[1,3,-1,-3,5,3,6,7],3], [3,3,5,5,6,7]), test([[1],1], [1]), test([[9,11],2], [11])], "Hard"),
+  seed("Delete Duplicates from Sorted List", "Linked lists", "deleteDuplicatesSorted", "values", "Given a sorted linked-list value array, remove duplicates and return the remaining values in order.", "Duplicates are adjacent in sorted order.", [test([[1,1,2]], [1,2]), test([[1,1,2,3,3]], [1,2,3]), test([[]], [])], "Easy"),
+  seed("Linked List Cycle", "Linked lists", "hasListCycle", "values, position", "A linked list is represented by its values and the index where the tail connects back. Return true when the list contains a cycle.", "A cycle exists when the tail points to a valid earlier node.", [test([[3,2,0,-4],1], true), test([[1,2],0], true), test([[1],-1], false), test([[],-1], false)], "Easy"),
+  seed("Add Two Numbers", "Linked lists", "addTwoNumbersList", "first, second", "Two numbers are stored as linked-list values in reverse digit order. Return their sum in the same reversed-digit array form.", "Add digits from the heads with a carry.", [test([[2,4,3],[5,6,4]], [7,0,8]), test([[0],[0]], [0]), test([[9,9,9,9,9,9,9],[9,9,9,9]], [8,9,9,9,0,0,0,1])], "Medium"),
+  seed("Reorder List", "Linked lists", "reorderListValues", "values", "Reorder the linked-list values as L0, Ln, L1, Ln-1, L2, ... and return them in that order.", "Use two pointers from both ends of the value array.", [test([[1,2,3,4]], [1,4,2,3]), test([[1,2,3,4,5]], [1,5,2,4,3]), test([[1]], [1]), test([[]], [])], "Medium"),
+  seed("Swap Nodes in Pairs", "Linked lists", "swapPairsValues", "values", "Swap every two adjacent nodes in a linked list and return the resulting value array.", "Process values in pairs from the head.", [test([[1,2,3,4]], [2,1,4,3]), test([[1]], [1]), test([[]], [])], "Medium"),
+  seed("Partition List", "Linked lists", "partitionListValues", "values, target", "Rearrange the linked-list values so all values less than target come before values greater than or equal to target, preserving relative order in each group.", "Build two stable lists: less-than and greater-or-equal.", [test([[1,4,3,2,5,2],3], [1,2,2,4,3,5]), test([[2,1],2], [1,2]), test([[],3], [])], "Medium"),
+  seed("Reverse Nodes in K-Group", "Linked lists", "reverseKGroups", "values, k", "Reverse the linked-list values in consecutive groups of k nodes. If the final group has fewer than k nodes, leave it unchanged.", "Process the list in fixed blocks of k.", [test([[1,2,3,4,5],2], [2,1,4,3,5]), test([[1,2,3,4,5],3], [3,2,1,4,5]), test([[1,2,3],1], [1,2,3]), test([[],2], [])], "Hard"),
+  seed("Merge K Sorted Lists", "Linked lists", "mergeKSortedLists", "lists", "Merge k sorted linked lists represented as arrays into one sorted array.", "Collect all values or use a heap of list heads.", [test([[[1,4,5],[1,3,4],[2,6]]], [1,1,2,3,4,4,5,6]), test([[[]]], []), test([[]], [])], "Hard"),
+  seed("Same Tree", "Trees", "isSameTree", "first, second", "Given two binary trees encoded in level order with null placeholders, return true when they have the same structure and values.", "Compare roots first, then left subtrees and right subtrees.", [test([[1,2,3],[1,2,3]], true), test([[1,2],[1,null,2]], false), test([[1,2,1],[1,1,2]], false), test([[],[]], true)], "Easy"),
+  seed("Tree Preorder Traversal", "Trees", "treePreorder", "levelOrder", "Return the preorder traversal (root, left, right) of a level-order encoded binary tree.", "Visit the node before its children.", [test([[1,null,2,3]], [1,2,3]), test([[1,2,3]], [1,2,3]), test([[3,9,20,null,null,15,7]], [3,9,20,15,7]), test([[]], [])], "Easy"),
+  seed("Binary Tree Right Side View", "Trees", "rightSideView", "levelOrder", "Return the values visible from the right side of a binary tree, top to bottom.", "Process the tree level by level.", [test([[1,2,3,null,5,null,4]], [1,3,4]), test([[1,null,3]], [1,3]), test([[1,2,3,4]], [1,3,4])], "Medium"),
+  seed("Validate Binary Search Tree", "Trees", "isValidBst", "levelOrder", "Return true when the level-order encoded binary tree is a valid binary search tree.", "An inorder traversal of a valid BST is strictly increasing.", [test([[2,1,3]], true), test([[5,1,4,null,null,3,6]], false), test([[1]], true), test([[]], true)], "Medium"),
+  seed("Zigzag Level Order", "Trees", "zigzagLevelOrder", "levelOrder", "Return level-order values where alternate levels are reversed, starting left-to-right on the root level.", "Collect nodes one level at a time.", [test([[3,9,20,null,null,15,7]], [[3],[20,9],[15,7]]), test([[1]], [[1]]), test([[]], [])], "Medium"),
+  seed("Lowest Common Ancestor of a Binary Tree", "Trees", "lowestCommonAncestorTree", "levelOrder, first, second", "Return the value of the lowest common ancestor of two present node values in a binary tree.", "Find the root-to-node path for each value.", [test([[3,5,1,6,2,0,8,null,null,7,4],5,1], 3), test([[3,5,1,6,2,0,8,null,null,7,4],5,4], 5), test([[1,2],1,2], 1)], "Medium"),
+  seed("Binary Tree Maximum Path Sum", "Trees", "maxPathSum", "levelOrder", "Return the maximum path sum of any non-empty simple path in a binary tree.", "A path can go through a node using gains from both children.", [test([[-10,9,20,null,null,15,7]], 42), test([[1,2,3]], 6), test([[-3]], -3), test([[-2,-1]], -1)], "Hard"),
+  seed("Serialize Binary Tree", "Trees", "serializeTree", "levelOrder", "Serialize a level-order encoded binary tree into a comma-separated string, trimming trailing null placeholders.", "Keep the given level-order tokens.", [test([[1,2,3,null,null,4,5]], "1,2,3,null,null,4,5"), test([[1,null,2]], "1,null,2"), test([[]], ""), test([[1,2,3]], "1,2,3")], "Hard"),
+  seed("Valid Perfect Square", "Binary search", "isPerfectSquare", "n", "Return true when n is the square of an integer.", "Binary-search the root between 1 and n.", [test([16], true), test([14], false), test([1], true)], "Easy"),
+  seed("Next Greatest Letter", "Strings", "nextGreatestLetter", "letters, target", "Given sorted letters and a target letter, return the smallest letter strictly greater than target, wrapping to the first letter if none exists.", "Use binary search for the first letter greater than target.", [test([["c","f","j"],"a"], "c"), test([["c","f","j"],"c"], "f"), test([["c","f","j"],"k"], "c")], "Easy"),
+  seed("Search Rotated Sorted Array II", "Binary search", "searchRotatedWithDuplicates", "nums, target", "Return true when target exists in a rotated sorted array that may contain duplicates.", "Duplicates make it harder to know which half is sorted.", [test([[2,5,6,0,0,1,2],0], true), test([[2,5,6,0,0,1,2],3], false), test([[1,0,1,1,1],0], true)], "Medium"),
+  seed("Find Minimum in Rotated Array", "Binary search", "findMinimumRotated", "nums", "Return the minimum value in a rotated sorted array of distinct numbers.", "Compare the middle value with the right end.", [test([[3,4,5,1,2]], 1), test([[4,5,6,7,0,1,2]], 0), test([[11,13,15,17]], 11)], "Medium"),
+  seed("Search Sorted Matrix II", "Binary search", "searchMatrixII", "matrix, target", "Rows and columns are each sorted ascending. Return true when target appears in the matrix.", "Start at the top-right corner.", [test([[[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]],5], true), test([[[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]],20], false), test([[[-5]],-5], true)], "Medium"),
+  seed("Minimum Ship Capacity", "Binary search", "minimumShipCapacity", "weights, days", "Packages must be shipped in order within the given number of days. Return the smallest ship capacity that can finish in time.", "The answer lies between the heaviest package and the total weight.", [test([[1,2,3,4,5,6,7,8,9,10],5], 15), test([[3,2,2,4,1,4],3], 6), test([[1,2,3,1,1],4], 3)], "Medium"),
+  seed("Median of Two Sorted Arrays", "Binary search", "medianTwoSortedArrays", "first, second", "Return the median of two sorted arrays as a number.", "Partition both arrays so the left halves have the same total size.", [test([[1,3],[2]], 2.0), test([[1,2],[3,4]], 2.5), test([[],[1]], 1.0)], "Hard"),
+  seed("Split Array Largest Sum", "Binary search", "splitArrayLargestSum", "nums, groups", "Split nums into groups non-empty contiguous subarrays to minimize the largest subarray sum. Return that minimum sum.", "The answer is between the largest element and the total sum.", [test([[7,2,5,10,8],2], 18), test([[1,2,3,4,5],2], 9), test([[1,4,4],3], 4)], "Hard"),
+  seed("Find Center of Star Graph", "Graphs", "starGraphCenter", "edges", "An undirected star graph has one center connected to every other node. Return the center node.", "The center appears in every edge.", [test([[[1,2],[2,3],[4,2]]], 2), test([[[1,2],[5,1],[1,3],[1,4]]], 1), test([[[2,3]]], 2)], "Easy"),
+  seed("Find if Path Exists in Graph", "Graphs", "validGraphPath", "count, edges, source, destination", "An undirected graph has nodes 0 through count-1. Return true when a path exists from source to destination.", "Build an adjacency list from the edges.", [test([3,[[0,1],[1,2],[2,0]],0,2], true), test([6,[[0,1],[0,2],[3,5],[5,4],[4,3]],0,5], false), test([1,[],0,0], true)], "Easy"),
+  seed("Course Schedule Order", "Graphs", "findCourseOrder", "count, prerequisites", "Given course prerequisites [course, prerequisite], return a valid completion order using the smallest available course first, or an empty array if impossible.", "Model prerequisites as directed edges.", [test([4,[[1,0],[2,0],[3,1],[3,2]]], [0,1,2,3]), test([1,[]], [0]), test([2,[[1,0],[0,1]]], []), test([3,[[0,1],[1,2],[2,0]]], [])], "Medium"),
+  seed("Pacific Atlantic Water Flow", "Graphs", "pacificAtlantic", "heights", "Water flows from a cell to adjacent cells of equal or lower height. Return sorted [row, col] coordinates that can reach both the Pacific (top/left) and Atlantic (bottom/right) oceans.", "Search backwards from each ocean's border.", [test([[[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]]], [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]), test([[[1]]], [[0,0]]), test([[[1,2,3]]], [[0,0],[0,1],[0,2]])], "Medium"),
+  seed("Word Search", "Graphs", "wordSearchGrid", "board, word", "Return true when word can be built from adjacent cells (horizontally or vertically) in a character grid without reusing a cell.", "Try each cell as the starting position.", [test([[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"ABCCED"], true), test([[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"SEE"], true), test([[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"ABCB"], false)], "Medium"),
+  seed("01 Matrix Distances", "Graphs", "updateMatrix", "matrix", "Given a binary matrix, replace each cell with its distance to the nearest zero using 4-directional moves.", "Start a multi-source BFS from every zero cell.", [test([[[0,0,0],[0,1,0],[0,0,0]]], [[0,0,0],[0,1,0],[0,0,0]]), test([[[0,0,0],[0,1,0],[1,1,1]]], [[0,0,0],[0,1,0],[1,2,1]]), test([[[1,1],[0,1]]], [[1,2],[0,1]])], "Medium"),
+  seed("Word Ladder", "Graphs", "wordLadderLength", "beginWord, endWord, wordList", "Return the length of the shortest transformation sequence from beginWord to endWord changing one letter at a time, with every intermediate word in wordList. Return 0 when impossible.", "Words are nodes and one-letter differences are edges.", [test(["hit","cog",["hot","dot","dog","lot","log","cog"]], 5), test(["hit","cog",["hot","dot","dog","lot","log"]], 0), test(["a","c",["a","b","c"]], 2)], "Hard"),
+  seed("Alien Dictionary Order", "Graphs", "alienDictionaryOrder", "words", "Given words sorted lexicographically in an alien language, return a valid character order using the smallest character first when multiple orders exist, or an empty string when invalid.", "Adjacent words reveal ordering edges between their first differing characters.", [test([["wrt","wrf","er","ett","rftt"]], "wertf"), test([["z","x"]], "zx"), test([["z","x","z"]], ""), test([["abc","ab"]], "")], "Hard"),
+  seed("Best Multiple Trades", "Greedy", "maxProfitMultiple", "prices", "You may buy and sell the same stock multiple times, holding at most one share at a time. Return the maximum profit.", "Capture every upward price movement.", [test([[7,1,5,3,6,4]], 7), test([[1,2,3,4,5]], 4), test([[7,6,4,3,1]], 0)], "Easy"),
+  seed("Lemonade Change", "Greedy", "lemonadeChange", "bills", "Each lemonade costs 5. Given customer bills in order, return true if you can provide correct change to every customer.", "Track the number of 5 and 10 bills you hold.", [test([[5,5,5,10,20]], true), test([[5,5,10,10,20]], false), test([[5,5,10]], true), test([[10,10]], false)], "Easy"),
+  seed("Task Scheduler", "Greedy", "leastIntervalTasks", "tasks, cooldown", "Given task labels and a cooldown, return the minimum intervals needed to finish all tasks with at least cooldown intervals between identical tasks.", "The most frequent task determines the lower bound.", [test([["A","A","A","B","B","B"],2], 8), test([["A","A","A","B","B","B"],0], 6), test([["A","A","A","A","A","A","B","C","D","E","F","G"],2], 16)], "Medium"),
+  seed("Merge Intervals", "Greedy", "mergeIntervals", "intervals", "Merge overlapping intervals and return the non-overlapping result in ascending order.", "Sort intervals by start.", [test([[[1,3],[2,6],[8,10],[15,18]]], [[1,6],[8,10],[15,18]]), test([[[1,4],[4,5]]], [[1,5]]), test([[[1,4],[0,4]]], [[0,4]]), test([[]], [])], "Medium"),
+  seed("Queue Reconstruction by Height", "Greedy", "reconstructQueueByHeight", "people", "Each person is [height, k] where k is how many people in front have height >= this height. Return a valid queue.", "Process taller people first.", [test([[[7,0],[4,4],[7,1],[5,0],[6,1],[5,2]]], [[5,0],[7,0],[5,2],[6,1],[4,4],[7,1]]), test([[[6,0],[5,0],[4,0]]], [[4,0],[5,0],[6,0]]), test([[[1,0]]], [[1,0]])], "Medium"),
+  seed("Boats to Save People", "Greedy", "minRescueBoats", "people, limit", "Each boat carries at most two people whose combined weight is at most the limit. Return the minimum number of boats.", "Sort people by weight.", [test([[1,2],3], 1), test([[3,2,2,1],3], 3), test([[3,5,3,4],5], 4)], "Medium"),
+  seed("Candy Distribution", "Greedy", "candyCount", "ratings", "Children stand in a line with ratings. Each child needs at least one candy and a higher-rated child must get more than an adjacent lower-rated child. Return the minimum total candies.", "Give every child one candy initially.", [test([[1,0,2]], 5), test([[1,2,2]], 4), test([[1,3,2,2,1]], 7)], "Hard"),
+  seed("Minimum Refueling Stops", "Greedy", "minRefuelStops", "target, startFuel, stations", "A car starts with startFuel and must reach target. Stations give fuel at positions. Return the minimum refueling stops, or -1 if impossible.", "Drive as far as possible before stopping.", [test([1,1,[]], 0), test([100,1,[[10,100]]], -1), test([100,10,[[10,60],[20,30],[30,30],[60,40]]], 2), test([100,50,[[25,50],[50,25]]], 1)], "Hard"),
+  seed("Fibonacci Number", "Dynamic programming", "fibonacciNumber", "n", "Return the nth Fibonacci number where F(0) = 0 and F(1) = 1.", "Each value is the sum of the previous two.", [test([2], 1), test([3], 2), test([10], 55), test([0], 0)], "Easy"),
+  seed("Minimum Cost Climbing Stairs", "Dynamic programming", "minCostClimbingStairs", "cost", "Each step has a cost. From a step you may climb one or two steps. Return the minimum cost to reach the top, starting from step 0 or step 1.", "The cost to reach step i is its cost plus the cheaper of the previous two states.", [test([[10,15,20]], 15), test([[1,100,1,1,1,100,1,1,100,1]], 6), test([[0,0]], 0)], "Easy"),
+  seed("Coin Change Combinations", "Dynamic programming", "changeCombinations", "coins, amount", "Return the number of combinations of the given coins that sum to amount. Each coin type may be used any number of times.", "Process coin types one at a time.", [test([[1,2,5],5], 4), test([[2],3], 0), test([[10],10], 1), test([[1,2],3], 2)], "Medium"),
+  seed("Longest Palindromic Subsequence", "Dynamic programming", "longestPalindromicSubsequence", "text", "Return the length of the longest subsequence of text that is a palindrome.", "Compare the first and last characters of a range.", [test(["bbbab"], 4), test(["cbbd"], 2), test(["a"], 1), test([""], 0)], "Medium"),
+  seed("Unique Paths with Obstacles", "Dynamic programming", "uniquePathsWithObstacles", "grid", "Count paths from top-left to bottom-right moving only right or down, where 1 marks an obstacle and 0 is open.", "Obstacle cells have zero paths.", [test([[[0,0,0],[0,1,0],[0,0,0]]], 2), test([[[0,1],[0,0]]], 1), test([[[1]]], 0), test([[[0]]], 1)], "Medium"),
+  seed("Maximum Product Subarray", "Dynamic programming", "maxProductSubarray", "nums", "Return the product of the contiguous subarray with the largest product.", "Negative numbers can flip the minimum product into the maximum.", [test([[2,3,-2,4]], 6), test([[-2,0,-1]], 0), test([[-2,3,-4]], 24), test([[0,2]], 2)], "Medium"),
+  seed("Regular Expression Matching", "Dynamic programming", "regularExpressionMatch", "text, pattern", "Implement regular expression matching where '.' matches any character and '*' matches zero or more of the preceding element. Return true when the whole text matches the pattern.", "Define dp[i][j] for the first i text characters and first j pattern characters.", [test(["aa","a"], false), test(["aa","a*"], true), test(["ab",".*"], true), test(["aab","c*a*b"], true), test(["mississippi","mis*is*p*."], false)], "Hard"),
+  seed("Burst Balloons", "Dynamic programming", "burstBalloons", "nums", "Bursting balloon i gives nums[left] * nums[i] * nums[right] where left and right are the remaining neighbors. Return the maximum coins obtainable.", "Think of the last balloon burst in an interval instead of the first.", [test([[3,1,5,8]], 167), test([[1,5]], 10), test([[1]], 1)], "Hard"),
+];
+// <<< generated extra problems
+
 const topicPositions = new Map<string, number>();
 
-export const CODING_LAB_PROBLEMS: PracticeProblem[] = seeds.map((problem) => {
+const orderedSeeds = [...seeds, ...extraSeeds]
+  .map((problem, index) => ({ problem, index }))
+  .sort((left, right) => {
+    const leftTopic = TOPIC_ORDER.indexOf(left.problem.topic);
+    const rightTopic = TOPIC_ORDER.indexOf(right.problem.topic);
+    return (leftTopic - rightTopic) || (left.index - right.index);
+  })
+  .map((entry) => entry.problem);
+
+export const CODING_LAB_PROBLEMS: PracticeProblem[] = orderedSeeds.map((problem) => {
   const position = topicPositions.get(problem.topic) || 0;
   topicPositions.set(problem.topic, position + 1);
-  const difficulty = position < 3 ? 'Easy' : position < 8 ? 'Medium' : 'Hard';
-  return {
-    ...problem,
-    id: problem.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-    difficulty,
+  const id = problem.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const difficulty = problem.difficulty
+    ?? (position < 3 ? 'Easy' : position < 8 ? 'Medium' : 'Hard');
+  const { difficulty: _explicit, ...rest } = problem;
+  const signature = CODING_LAB_SIGNATURES[id] || {
+    params: problem.parameters.split(',').map((name) => name.trim()).filter(Boolean)
+      .map((name) => ({ name, type: 'int' })),
+    returns: 'int',
   };
+  return { ...rest, id, difficulty, signature };
 });
 
+const JAVA_TYPES: Record<string, string> = {
+  int: 'int', double: 'double', bool: 'boolean', char: 'char', string: 'String',
+  'int?': 'Integer', 'double?': 'Double', 'bool?': 'Boolean', 'char?': 'Character', 'string?': 'String',
+  'int[]': 'int[]', 'double[]': 'double[]', 'bool[]': 'boolean[]', 'char[]': 'char[]', 'string[]': 'String[]',
+  'int?[]': 'Integer[]', 'int[][]': 'int[][]', 'double[][]': 'double[][]', 'char[][]': 'char[][]',
+  'string[][]': 'String[][]', 'map<string,int>': 'Map<String, Integer>',
+};
+
+const CPP_TYPES: Record<string, string> = {
+  int: 'int', double: 'double', bool: 'bool', char: 'char', string: 'string',
+  'int?': 'optional<int>', 'double?': 'optional<double>', 'bool?': 'optional<bool>', 'char?': 'optional<char>',
+  'string?': 'optional<string>', 'int[]': 'vector<int>', 'double[]': 'vector<double>',
+  'bool[]': 'vector<bool>', 'char[]': 'vector<char>', 'string[]': 'vector<string>',
+  'int?[]': 'vector<optional<int>>', 'int[][]': 'vector<vector<int>>', 'double[][]': 'vector<vector<double>>',
+  'char[][]': 'vector<vector<char>>', 'string[][]': 'vector<vector<string>>',
+  'map<string,int>': 'map<string, int>',
+};
+
+function javaType(type: string): string {
+  return JAVA_TYPES[type] || 'Object';
+}
+
+function cppType(type: string): string {
+  return CPP_TYPES[type] || 'int';
+}
+
+function jsDocType(type: string): string {
+  if (type === 'int' || type === 'double') return 'number';
+  if (type === 'bool') return 'boolean';
+  if (type === 'char' || type === 'string') return 'string';
+  if (type.startsWith('map<')) return 'Record<string, number>';
+  if (type.endsWith('[][]')) return 'Array<Array<unknown>>';
+  if (type.endsWith('[]')) return 'unknown[]';
+  return 'unknown';
+}
+
 export function starterCode(problem: PracticeProblem, language: PracticeLanguage): string {
+  const { params, returns } = problem.signature;
   if (language === 'Python') {
     return `def ${problem.functionName}(${problem.parameters}):\n    pass`;
   }
-  return `function ${problem.functionName}(${problem.parameters}) {\n  \n}`;
+  if (language === 'JavaScript') {
+    const paramLines = params.map((param) => ` * @param {${jsDocType(param.type)}} ${param.name}`).join('\n');
+    const annotation = `/**\n${paramLines}${paramLines ? '\n' : ''} * @returns {${jsDocType(returns)}}\n */\n`;
+    return `${annotation}function ${problem.functionName}(${problem.parameters}) {\n  \n}`;
+  }
+  if (language === 'Java') {
+    const args = params.map((param) => `${javaType(param.type)} ${param.name}`).join(', ');
+    return `import java.util.*;\n\nclass Solution {\n    public ${javaType(returns)} ${problem.functionName}(${args}) {\n        \n    }\n}`;
+  }
+  const args = params.map((param) => `${cppType(param.type)} ${param.name}`).join(', ');
+  return [
+    '#include <algorithm>',
+    '#include <map>',
+    '#include <optional>',
+    '#include <string>',
+    '#include <unordered_map>',
+    '#include <vector>',
+    'using namespace std;',
+    '',
+    'class Solution {',
+    'public:',
+    `    ${cppType(returns)} ${problem.functionName}(${args}) {`,
+    '        ',
+    '    }',
+    '};',
+  ].join('\n');
 }
