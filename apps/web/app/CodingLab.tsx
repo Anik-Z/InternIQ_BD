@@ -8,11 +8,11 @@ import {
   Search, Send, Terminal, Trophy, XCircle,
 } from 'lucide-react';
 import {
-  CODING_LAB_PROBLEMS, starterCode, type PracticeLanguage, type PracticeProblem,
+  CODING_LAB_PROBLEMS, starterCode, type PracticeLanguage, type PracticeProblem, type PracticeTest,
 } from './codingLabProblems';
 import {
   CodingApiError, LocalCodeRunner, codingApi, errorText, formatValue, isAbortedError,
-  localHints, localProblemDetail, localProblemsResponse, stableStringify,
+  localHints, localProblemDetail, localProblemsResponse, serverLanguage, stableStringify,
   type CodingLabOutcome, type CodingLabProblemDetail, type CodingLabProblemsResponse,
   type CodingLabProgress, type CodingLabRunResponse, type CodingLabSubmitResponse,
   type CodingLabSubmissionSummary, type ServerProblemSummary,
@@ -73,6 +73,19 @@ function difficultyTone(level: string): string {
   if (level === 'Easy') return 'bg-emerald-50 text-emerald-700';
   if (level === 'Medium') return 'bg-amber-50 text-amber-700';
   return 'bg-rose-50 text-rose-700';
+}
+
+function formatCompactValue(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  return JSON.stringify(value) ?? String(value);
+}
+
+function formatExampleInput(problem: PracticeProblem, testCase: PracticeTest): string {
+  const params = problem.signature?.params || [];
+  if (!params.length || !Array.isArray(testCase.args)) return formatCompactValue(testCase.args);
+  return testCase.args
+    .map((arg, index) => `${params[index]?.name || `arg${index + 1}`} = ${formatCompactValue(arg)}`)
+    .join(', ');
 }
 
 export default function CodingLab({ userId, token, notify, onBack }: Props) {
@@ -160,7 +173,7 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
           if (typeof parsed.selectedId === 'string' && CODING_LAB_PROBLEMS.some((problem) => problem.id === parsed.selectedId)) {
             setSelectedId(parsed.selectedId);
           }
-          if (parsed.language === 'Python' || parsed.language === 'JavaScript') setLanguage(parsed.language);
+          if (parsed.language === 'Python' || parsed.language === 'JavaScript' || parsed.language === 'Java' || parsed.language === 'C++') setLanguage(parsed.language);
         }
       }
     } catch (error) {
@@ -405,6 +418,9 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
     setRuntimeError('');
 
     const runLocal = async (notice: string) => {
+      if (activeLanguage !== 'JavaScript' && activeLanguage !== 'Python') {
+        throw new Error(`${activeLanguage} requires the server runner and has no local fallback.`);
+      }
       const tests = mode === 'run' ? problem.tests.slice(0, 2) : problem.tests;
       const actuals = await runnerRef.current!.execute(activeLanguage, problem, source, tests, controller.signal);
       if (!isCurrent()) return;
@@ -430,8 +446,49 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
       if (mode === 'submit' && accepted) {
         appendSolved(problem.id);
         notify(activeLanguage === 'JavaScript'
-          ? 'Accepted — all local practice tests passed. Progress is saved on this browser.'
-          : 'Accepted in local fallback — all practice tests passed and progress is saved on this browser.');
+          ? 'Accepted ? all local practice tests passed. Progress is saved on this browser.'
+          : 'Accepted in local fallback ? all practice tests passed and progress is saved on this browser.');
+      }
+    };
+
+    const applyServerSubmit = (response: CodingLabSubmitResponse) => {
+      const accepted = response.status === 'accepted';
+      const outcomes: CodingLabOutcome[] = (response.results || []).map((row, index) => ({
+        index,
+        passed: Boolean(row.passed),
+        error: row.error || null,
+        hidden: true,
+      }));
+      setResult({
+        mode,
+        source: 'server',
+        status: response.status,
+        passed: response.passed,
+        total: response.total,
+        runtime_ms: response.runtime_ms,
+        outcomes,
+        detail: response.detail,
+        error: response.error,
+        submissionId: response.submission?.id,
+        notice: response.submission
+          ? accepted
+            ? 'Saved to your server submission history.'
+            : 'Saved to your submission history. Hidden test inputs and outputs stay on the server.'
+          : response.detail || 'The server runner did not evaluate this submission.',
+      });
+      if (response.submission) {
+        setDetail((old) => (old ? {
+          ...old,
+          solved: response.solved || old.solved,
+          attempts: (old.attempts || 0) + 1,
+          accepted: (old.accepted || 0) + (accepted ? 1 : 0),
+          last_status: response.status,
+        } : old));
+        if (accepted) {
+          appendSolved(problem.id);
+          notify('Accepted ? all server-side tests passed. Submission saved to your history.');
+        }
+        setProgressRefresh((value) => value + 1);
       }
     };
 
@@ -440,13 +497,45 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
         await runLocal('JavaScript runs locally in a disposable browser worker and is not sent to the server.');
         return;
       }
+
+      if (activeLanguage === 'Java' || activeLanguage === 'C++') {
+        if (serverOffline) {
+          throw new Error(`${activeLanguage} requires the server runner. Reconnect to the server to run or submit ${activeLanguage} code; it has no local fallback.`);
+        }
+        const apiLanguage = serverLanguage(activeLanguage);
+        if (!apiLanguage) throw new Error(`${activeLanguage} is not a supported server language.`);
+        if (mode === 'run') {
+          const response: CodingLabRunResponse = await codingApi.runCode(token, problem.id, apiLanguage, source, controller.signal);
+          if (!isCurrent()) return;
+          setResult({
+            mode,
+            source: 'server',
+            status: response.status,
+            passed: response.passed,
+            total: response.total,
+            runtime_ms: response.runtime_ms,
+            outcomes: response.outcomes || [],
+            detail: response.detail,
+            error: response.error,
+            notice: response.enabled && response.evaluated
+              ? 'Evaluated on the server against the public examples.'
+              : response.detail || 'The server runner did not evaluate this run.',
+          });
+          return;
+        }
+        const response: CodingLabSubmitResponse = await codingApi.submitCode(token, problem.id, apiLanguage, source, controller.signal);
+        if (!isCurrent()) return;
+        applyServerSubmit(response);
+        return;
+      }
+
       if (serverOffline) {
         await runLocal('The server is offline; Python ran locally in a browser worker. This fallback result is not saved to server history.');
         return;
       }
       try {
         if (mode === 'run') {
-          const response: CodingLabRunResponse = await codingApi.runPython(token, problem.id, source, controller.signal);
+          const response: CodingLabRunResponse = await codingApi.runCode(token, problem.id, 'python', source, controller.signal);
           if (!isCurrent()) return;
           if (!response.enabled || !response.evaluated) {
             await runLocal('The server Python runner is disabled; ran locally in a browser worker.');
@@ -466,46 +555,13 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
           });
           return;
         }
-        const response: CodingLabSubmitResponse = await codingApi.submitPython(token, problem.id, source, controller.signal);
+        const response: CodingLabSubmitResponse = await codingApi.submitCode(token, problem.id, 'python', source, controller.signal);
         if (!isCurrent()) return;
         if (!response.enabled || !response.evaluated || !response.submission) {
           await runLocal('The server Python runner is disabled; ran locally in a browser worker. This fallback result is not saved to server history.');
           return;
         }
-        const accepted = response.status === 'accepted';
-        const outcomes: CodingLabOutcome[] = (response.results || []).map((row, index) => ({
-          index,
-          passed: Boolean(row.passed),
-          error: row.error || null,
-          hidden: true,
-        }));
-        setResult({
-          mode,
-          source: 'server',
-          status: response.status,
-          passed: response.passed,
-          total: response.total,
-          runtime_ms: response.runtime_ms,
-          outcomes,
-          detail: response.detail,
-          error: response.error,
-          submissionId: response.submission.id,
-          notice: accepted
-            ? 'Saved to your server submission history.'
-            : 'Saved to your submission history. Hidden test inputs and outputs stay on the server.',
-        });
-        setDetail((old) => (old ? {
-          ...old,
-          solved: response.solved || old.solved,
-          attempts: (old.attempts || 0) + 1,
-          accepted: (old.accepted || 0) + (accepted ? 1 : 0),
-          last_status: response.status,
-        } : old));
-        if (accepted) {
-          appendSolved(problem.id);
-          notify('Accepted — all server-side tests passed. Submission saved to your history.');
-        }
-        setProgressRefresh((value) => value + 1);
+        applyServerSubmit(response);
         return;
       } catch (error) {
         if (!isCurrent() || isAbortedError(error)) return;
@@ -572,9 +628,9 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
             </div>
             <h2 className="mt-2 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">Build your problem-solving muscle.</h2>
             <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-300">
-              Work through 100 original DSA exercises with progressive hints and supporting details. Python run and
-              submit requests use the server sandbox with saved history and progress; JavaScript and offline fallback
-              run locally in a disposable browser worker.
+              Work through 180 original DSA exercises with progressive hints and supporting details. Python, Java
+              and C++ run and submit requests use the server runner when the required toolchain is available, with saved
+              history and progress. JavaScript and offline/disabled Python fallback run locally in a disposable browser worker.
             </p>
             <div className="mt-4 inline-flex rounded-xl bg-white/10 p-1" role="tablist" aria-label="Coding lab sections">
               <button
@@ -639,7 +695,7 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-sm font-extrabold">Problem set</h3>
               <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[10px] font-extrabold text-indigo-700">
-                {meta ? `${meta.total} / ${meta.total_problems}` : '100'}
+                {meta ? `${meta.total} / ${meta.total_problems}` : CODING_LAB_PROBLEMS.length}
               </span>
             </div>
             <label className="relative mt-3 block">
@@ -729,7 +785,7 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-slate-100 px-2 py-1 text-[9px] font-extrabold text-slate-600">
-                      {String(selectedNumber).padStart(2, '0')} / {meta?.total_problems ?? 100}
+                      {String(selectedNumber).padStart(2, '0')} / {meta?.total_problems ?? CODING_LAB_PROBLEMS.length}
                     </span>
                     <span className="rounded-lg bg-indigo-50 px-2 py-1 text-[9px] font-extrabold text-indigo-700">{shownDetail.topic}</span>
                     <span className={`rounded-lg px-2 py-1 text-[9px] font-extrabold ${difficultyTone(shownDetail.difficulty)}`}>{shownDetail.difficulty}</span>
@@ -764,7 +820,8 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                       <div className="rounded-lg bg-white p-2.5" key={`${seedProblem.id}-example-${index}`}>
                         <div className="text-[9px] font-bold text-slate-500">Example {index + 1}</div>
                         <pre className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-700">
-                          Input: {formatValue(testCase.args)}{'\n'}Output: {formatValue(testCase.expected)}
+                          Input: {formatExampleInput(seedProblem, testCase)}{'\n'}Output: {formatCompactValue(testCase.expected)}
+                          {testCase.explanation ? `\nExplanation: ${testCase.explanation}` : ''}
                         </pre>
                       </div>
                     ))}
@@ -843,7 +900,7 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Programming language">
-                    {(['JavaScript', 'Python'] as const).map((option) => (
+                    {(['JavaScript', 'Python', 'Java', 'C++'] as const).map((option) => (
                       <button
                         type="button"
                         key={option}
@@ -880,8 +937,10 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                 <p id="coding-lab-paste-note" className="max-w-2xl text-[9px] leading-4 text-slate-500">
                   <CircleHelp size={12} className="mr-1 inline-block align-[-2px]" />
                   {language === 'Python'
-                    ? 'Python run and submit use the server sandbox when available, with an in-browser Pyodide fallback. Submit runs hidden tests; hidden inputs and outputs are never returned or saved.'
-                    : 'JavaScript runs only in a disposable browser worker on this device and is not submitted to the server.'}
+                    ? 'Python run and submit use the server runner when available, with an in-browser Pyodide fallback. Submit runs hidden tests; hidden inputs and outputs are never returned or saved.'
+                    : language === 'JavaScript'
+                      ? 'JavaScript runs only in a disposable browser worker on this device and is not submitted to the server.'
+                      : `${language} run and submit use the server runner when the required toolchain is installed. ${language} has no local browser fallback; submit saves accepted solutions to your history.`}
                   {' '}Paste is discouraged as a learning aid, not a security control.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -921,11 +980,13 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                     </div>
                   )}
                 </div>
-                {busy && language === 'Python' && (
+                {busy && language !== 'JavaScript' && (
                   <p className="mt-2 text-[10px] text-slate-500">
-                    {serverOffline
-                      ? 'Running in the in-browser Pyodide fallback; the first load can take a few seconds.'
-                      : 'Sending your code to the server sandbox. The first local fallback run may download Python in the background.'}
+                    {language === 'Python'
+                      ? serverOffline
+                        ? 'Running in the in-browser Pyodide fallback; the first load can take a few seconds.'
+                        : 'Sending your code to the server runner. The first local fallback run may download Python in the background.'
+                      : `Sending your ${language} code to the server runner.`}
                   </p>
                 )}
                 {runtimeError && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-5 text-rose-800" role="alert">{runtimeError}</p>}
@@ -933,7 +994,7 @@ export default function CodingLab({ userId, token, notify, onBack }: Props) {
                   <>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
                       <span className={`pill ${result.source === 'server' ? 'pill-green' : 'pill-blue'}`}>
-                        {result.source === 'server' ? 'Server sandbox' : language === 'JavaScript' ? 'Browser worker' : 'Local fallback'}
+                        {result.source === 'server' ? 'Server runner' : language === 'JavaScript' ? 'Browser worker' : 'Local fallback'}
                       </span>
                       {result.notice && <span>{result.notice}</span>}
                       {result.submissionId && <span className="font-mono text-[9px] text-slate-400">Submission {result.submissionId.slice(0, 8)}</span>}
